@@ -615,27 +615,37 @@
     render(lastData, lastGameDays);
   }
 
+  // 帳號 bbt990 - bbt999 不列入排序
+  function isExcludedSortAccount_(u) {
+    if (!u) return false;
+    const candidates = [u.username, u.user_id, u.account, u.id]
+      .filter(v => v !== undefined && v !== null)
+      .map(v => String(v).trim());
+    return candidates.some(val => /^bbt99[0-9]$/i.test(val));
+  }
+
   function sortUsers(list) {
     const arr = [...list];
-    if (currentSort === 'score') {
-      return arr.sort((a, b) =>
-        (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0) ||
-        (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0)
-      );
-    }
-    if (currentSort === 'career') {
-      return arr.sort((a, b) =>
-        (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0) ||
-        (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0)
-      );
-    }
-    if (currentSort === 'quality') {
-      return arr.sort((a, b) =>
-        (a.summary?.no_show || 0) - (b.summary?.no_show || 0) ||
-        (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0)
-      );
-    }
-    return arr.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'zh-Hant'));
+    return arr.sort((a, b) => {
+      const aEx = isExcludedSortAccount_(a) ? 1 : 0;
+      const bEx = isExcludedSortAccount_(b) ? 1 : 0;
+      if (aEx !== bEx) return aEx - bEx;
+      if (aEx === 1 && bEx === 1) return 0;
+
+      if (currentSort === 'score') {
+        return (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0) ||
+          (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0);
+      }
+      if (currentSort === 'career') {
+        return (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0) ||
+          (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0);
+      }
+      if (currentSort === 'quality') {
+        return (a.summary?.no_show || 0) - (b.summary?.no_show || 0) ||
+          (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0);
+      }
+      return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
+    });
   }
 
   function filterUsersByRole(users) {
