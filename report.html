@@ -446,7 +446,7 @@
         <h2 class="font-black text-slate-900 text-base sm:text-lg tracking-tight">BBT 出勤管理中心</h2>
       </div>
       <div class="flex items-center space-x-2 sm:space-x-3">
-        <button onclick="loadReport()" class="p-2 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-xl transition" title="重新整理">
+        <button onclick="loadUsersAndReport_()" class="p-2 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded-xl transition" title="重新整理">
           <i data-lucide="refresh-cw" class="w-4.5 h-4.5"></i>
         </button>
         <a href="index.html" class="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm">
@@ -537,7 +537,7 @@
   let lastData = null;
   let lastGameDays = null;
 
-  // 存放 Users 表中 username 為 bbt990 - bbt999 對應的 user_id（以及 username 本身）
+  // 存放 Users 表中 username 為 bbt990 - bbt999 對應的 user_id 與 username
   let specialAccountIds = new Set();
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -590,25 +590,30 @@
     document.body.appendChild(script);
   }
 
-  // 先抓 Users 取得 username === 'bbt990' ~ 'bbt999' 的 user_id，再載入報表
+  // 抓 Users 資料表，找出 username 為 bbt990 - bbt999 的這 10 個帳號
   function loadUsersAndReport_() {
     const area = document.getElementById('reportArea');
     area.innerHTML = `<div class="panel"><div class="empty-box">⏳ 資料載入中...</div></div>`;
 
     requestApi({ action: 'getUsers' }, res => {
-      if (res && Array.isArray(res.users)) {
-        const nextSet = new Set();
-        res.users.forEach(u => {
-          const uname = String(u.username || '').trim();
-          if (/^bbt99[0-9]$/i.test(uname)) {
-            nextSet.add(uname.toLowerCase());
-            if (u.user_id !== undefined && u.user_id !== null) {
-              nextSet.add(String(u.user_id).trim());
-            }
+      const userRows = Array.isArray(res?.users)
+        ? res.users
+        : Array.isArray(res?.data)
+          ? res.data
+          : [];
+
+      const nextSet = new Set();
+      userRows.forEach(u => {
+        if (!u || typeof u !== 'object') return;
+        const uname = String(u.username || '').trim().toLowerCase();
+        if (/^bbt99[0-9]$/.test(uname)) {
+          nextSet.add(uname);
+          if (u.user_id !== undefined && u.user_id !== null && String(u.user_id).trim() !== '') {
+            nextSet.add(String(u.user_id).trim());
           }
-        });
-        specialAccountIds = nextSet;
-      }
+        }
+      });
+      specialAccountIds = nextSet;
       loadReport();
     });
   }
@@ -626,11 +631,12 @@
     return out;
   }
 
-  // 判斷是否為 Users.username = bbt990 - bbt999 的特殊帳號（不列入排序）
+  // 判斷是否為 Users.username = bbt990 - bbt999 的特殊帳號（完整排除不列入排名與列表）
   function isSpecialAccount_(u) {
     if (!u) return false;
-    const uname = String(u.username || '').trim();
-    if (/^bbt99[0-9]$/i.test(uname)) return true;
+
+    const uname = String(u.username || '').trim().toLowerCase();
+    if (/^bbt99[0-9]$/.test(uname)) return true;
 
     const uid = String(u.user_id ?? u._key ?? '').trim();
     if (uid && specialAccountIds.has(uid)) return true;
@@ -640,7 +646,7 @@
 
   function getActiveReportUsers_(data) {
     return Object.values(data || {}).filter(u =>
-      (u.summary?.careerAttendance || 0) > 0
+      !isSpecialAccount_(u) && (u.summary?.careerAttendance || 0) > 0
     );
   }
 
@@ -672,29 +678,27 @@
     render(lastData, lastGameDays);
   }
 
-  // bbt990 - bbt999 特殊帳號不列入排序（統一排至最後）
   function sortUsers(list) {
     const arr = [...list];
-    return arr.sort((a, b) => {
-      const aSpec = isSpecialAccount_(a) ? 1 : 0;
-      const bSpec = isSpecialAccount_(b) ? 1 : 0;
-      if (aSpec !== bSpec) return aSpec - bSpec;
-      if (aSpec === 1 && bSpec === 1) return 0;
-
-      if (currentSort === 'score') {
-        return (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0) ||
-          (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0);
-      }
-      if (currentSort === 'career') {
-        return (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0) ||
-          (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0);
-      }
-      if (currentSort === 'quality') {
-        return (a.summary?.no_show || 0) - (b.summary?.no_show || 0) ||
-          (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0);
-      }
-      return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
-    });
+    if (currentSort === 'score') {
+      return arr.sort((a, b) =>
+        (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0) ||
+        (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0)
+      );
+    }
+    if (currentSort === 'career') {
+      return arr.sort((a, b) =>
+        (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0) ||
+        (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0)
+      );
+    }
+    if (currentSort === 'quality') {
+      return arr.sort((a, b) =>
+        (a.summary?.no_show || 0) - (b.summary?.no_show || 0) ||
+        (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0)
+      );
+    }
+    return arr.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'zh-Hant'));
   }
 
   function filterUsersByRole(users) {
@@ -747,7 +751,7 @@
     }
 
     let html = `
-      <div class="report-note">📌 只列出有執勤過的名單（bbt990～bbt999 特殊帳號不列入排序）</div>
+      <div class="report-note">📌 只列出有執勤過的名單（bbt990～bbt999 特殊帳號不列入排名）</div>
     `;
 
     users.forEach(u => {
@@ -956,7 +960,7 @@
     users = sortUsers(users);
 
     let html = `
-      <div class="report-note">📌 只列出有執勤過的名單（bbt990～bbt999 特殊帳號不列入排序）</div>
+      <div class="report-note">📌 只列出有執勤過的名單（bbt990～bbt999 特殊帳號不列入排名）</div>
     `;
 
     if (!users.length) {
