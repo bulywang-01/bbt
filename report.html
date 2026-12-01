@@ -155,45 +155,93 @@
       font-weight: 700;
     }
 
-    /* 年度總表 */
-    .summary-table {
-      width: 100%;
-      border-collapse: collapse;
+    /* 年度總表：數據一列 + 主要位置一列 */
+    .summary-card {
       background: #fff;
-      font-size: 14px;
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .04);
+      transition: .15s;
     }
-    .summary-table th {
-      background: #f8fafc;
-      padding: 12px 10px;
-      text-align: center;
-      color: #334155;
-      font-weight: 800;
-      border-bottom: 2px solid #e2e8f0;
+    .summary-card:hover {
+      box-shadow: 0 4px 14px rgba(15, 23, 42, .07);
+    }
+    .summary-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .summary-person {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .summary-name {
+      font-size: 17px;
+      font-weight: 900;
+      color: #0f172a;
       white-space: nowrap;
     }
-    .summary-table td {
-      padding: 11px 10px;
-      text-align: center;
-      border-bottom: 1px solid #f1f5f9;
-      vertical-align: middle;
+    .summary-role-sub {
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 600;
     }
-    .summary-table tr:hover td { background: #f8fafc; }
-    .summary-name {
+    .summary-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .metric-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      color: #334155;
+    }
+    .metric-val {
       font-weight: 800;
-      color: #0f172a;
-      text-align: left !important;
+    }
+    .summary-positions-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding-top: 10px;
+    }
+    .positions-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #64748b;
+      margin-right: 4px;
       white-space: nowrap;
     }
     .role-badge {
-      display: inline-block;
-      margin: 2px 4px 2px 0;
-      padding: 2px 8px;
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
       border-radius: 999px;
       background: #eff6ff;
       color: #2563eb;
       border: 1px solid #dbeafe;
       font-size: 12px;
       font-weight: 700;
+      white-space: nowrap;
+    }
+    .role-badge.record-badge {
+      background: #fef3c7;
+      color: #b45309;
+      border-color: #fde68a;
     }
 
     /* 日曆模式人員列 */
@@ -630,7 +678,6 @@
       monthMap[m].push(fullDate);
     });
 
-    // 只列出有執勤過的名單
     let users = Object.values(data).filter(u => (u.summary?.careerAttendance || 0) > 0);
     users = filterUsersByRole(users);
     users = sortUsers(users);
@@ -850,27 +897,11 @@
     users = sortUsers(users);
 
     let html = `
-      <div class="panel">
-        <div class="report-note">📌 只列出有執勤過的名單</div>
-        <div class="overflow-x-auto">
-          <table class="summary-table">
-            <thead>
-              <tr>
-                <th>姓名</th>
-                <th>年度</th>
-                <th>生涯</th>
-                <th>遲到</th>
-                <th>缺席</th>
-                <th>支援</th>
-                <th>出席率</th>
-                <th>主要位置</th>
-              </tr>
-            </thead>
-            <tbody>
+      <div class="report-note">📌 只列出有執勤過的名單</div>
     `;
 
     if (!users.length) {
-      html += `<tr><td colspan="8" class="empty-box">目前沒有符合條件的出勤紀錄</td></tr>`;
+      html += `<div class="panel"><div class="empty-box">目前沒有符合條件的出勤紀錄</div></div>`;
     } else {
       users.forEach(u => {
         const s = u.summary || {};
@@ -887,35 +918,41 @@
           .filter(r => ['REC_MAIN', 'REC_VIDEO', 'REC_TRAINEE'].includes(r) && Number(u.roleStats[r] || 0) > 0)
           .sort((a, b) => (u.roleStats[b] || 0) - (u.roleStats[a] || 0));
 
-        let roleHtml = '';
-        if (judgeRoles.length) {
-          roleHtml += `<div style="margin-bottom:4px;">${judgeRoles.map(r => `<span class="role-badge">${mapRole(r)}(${u.roleStats[r]})</span>`).join('')}</div>`;
-        }
-        if (recordRoles.length) {
-          roleHtml += `<div>${recordRoles.map(r => `<span class="role-badge">${mapRole(r)}(${u.roleStats[r]})</span>`).join('')}</div>`;
-        }
+        const badges = [
+          ...judgeRoles.map(r => `<span class="role-badge">${mapRole(r)}(${u.roleStats[r]})</span>`),
+          ...recordRoles.map(r => `<span class="role-badge record-badge">${mapRole(r)}(${u.roleStats[r]})</span>`)
+        ];
+
+        const roleText = formatRole(u.roles);
 
         html += `
-          <tr>
-            <td class="summary-name">${u.name}</td>
-            <td class="font-bold text-slate-800">${s.yearAttendance || 0}</td>
-            <td class="font-bold text-blue-600">${s.careerAttendance || 0}</td>
-            <td style="color:#d97706; font-weight:700;">${s.late || 0}</td>
-            <td style="color:#dc2626; font-weight:700;">${s.no_show || 0}</td>
-            <td style="color:#0284c7; font-weight:700;">${s.support || 0}</td>
-            <td class="font-bold">${rate}%</td>
-            <td style="text-align:left;">${roleHtml || '—'}</td>
-          </tr>
+          <div class="summary-card">
+            <!-- 第一列：姓名 + 數據一列 -->
+            <div class="summary-top-row">
+              <div class="summary-person">
+                <span class="summary-name">${u.name}</span>
+                ${roleText ? `<span class="summary-role-sub">${roleText}</span>` : ''}
+              </div>
+
+              <div class="summary-metrics">
+                <span class="metric-item">年度 <span class="metric-val text-slate-900">${s.yearAttendance || 0}</span></span>
+                <span class="metric-item">生涯 <span class="metric-val text-blue-600">${s.careerAttendance || 0}</span></span>
+                <span class="metric-item">遲到 <span class="metric-val text-amber-600">${s.late || 0}</span></span>
+                <span class="metric-item">缺席 <span class="metric-val text-rose-600">${s.no_show || 0}</span></span>
+                <span class="metric-item">支援 <span class="metric-val text-sky-600">${s.support || 0}</span></span>
+                <span class="metric-item">出席率 <span class="metric-val text-emerald-600">${rate}%</span></span>
+              </div>
+            </div>
+
+            <!-- 第二列：主要位置一列 -->
+            <div class="summary-positions-row">
+              <span class="positions-label">主要位置：</span>
+              ${badges.length ? badges.join('') : '<span class="text-xs text-slate-400">—</span>'}
+            </div>
+          </div>
         `;
       });
     }
-
-    html += `
-            </tbody>
-          </table>
-        </div>
-      </div>
-    `;
 
     document.getElementById('reportArea').innerHTML = html;
   }
