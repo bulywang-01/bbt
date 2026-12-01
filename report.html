@@ -587,6 +587,35 @@
     document.body.appendChild(script);
   }
 
+  // 將物件 key 補齊為 _username，方便比對 bbt990 - bbt999
+  function normalizeReportData_(rawData) {
+    if (!rawData || typeof rawData !== 'object') return {};
+    const out = {};
+    Object.entries(rawData).forEach(([key, val]) => {
+      if (!val || typeof val !== 'object') return;
+      out[key] = {
+        ...val,
+        _username: val.username || key
+      };
+    });
+    return out;
+  }
+
+  // 判斷是否為 bbt990 - bbt999（不列入排名與顯示）
+  function isExcludedUsername_(u) {
+    if (!u) return false;
+    const candidates = [u._username, u.username, u.account, u.user_id]
+      .filter(v => v !== undefined && v !== null)
+      .map(v => String(v).trim());
+    return candidates.some(val => /^bbt99[0-9]$/i.test(val));
+  }
+
+  function getActiveReportUsers_(data) {
+    return Object.values(data || {}).filter(u =>
+      !isExcludedUsername_(u) && (u.summary?.careerAttendance || 0) > 0
+    );
+  }
+
   function loadReport() {
     const area = document.getElementById('reportArea');
     if (!lastData) {
@@ -602,7 +631,7 @@
         return;
       }
 
-      lastData = res.data || {};
+      lastData = normalizeReportData_(res.data || {});
       lastGameDays = res.gameDays || [];
 
       updateRoleTabCount(lastData);
@@ -615,37 +644,27 @@
     render(lastData, lastGameDays);
   }
 
-  // 帳號 bbt990 - bbt999 不列入排序
-  function isExcludedSortAccount_(u) {
-    if (!u) return false;
-    const candidates = [u.username, u.user_id, u.account, u.id]
-      .filter(v => v !== undefined && v !== null)
-      .map(v => String(v).trim());
-    return candidates.some(val => /^bbt99[0-9]$/i.test(val));
-  }
-
   function sortUsers(list) {
     const arr = [...list];
-    return arr.sort((a, b) => {
-      const aEx = isExcludedSortAccount_(a) ? 1 : 0;
-      const bEx = isExcludedSortAccount_(b) ? 1 : 0;
-      if (aEx !== bEx) return aEx - bEx;
-      if (aEx === 1 && bEx === 1) return 0;
-
-      if (currentSort === 'score') {
-        return (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0) ||
-          (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0);
-      }
-      if (currentSort === 'career') {
-        return (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0) ||
-          (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0);
-      }
-      if (currentSort === 'quality') {
-        return (a.summary?.no_show || 0) - (b.summary?.no_show || 0) ||
-          (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0);
-      }
-      return (a.name || '').localeCompare(b.name || '', 'zh-Hant');
-    });
+    if (currentSort === 'score') {
+      return arr.sort((a, b) =>
+        (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0) ||
+        (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0)
+      );
+    }
+    if (currentSort === 'career') {
+      return arr.sort((a, b) =>
+        (b.summary?.careerAttendance || 0) - (a.summary?.careerAttendance || 0) ||
+        (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0)
+      );
+    }
+    if (currentSort === 'quality') {
+      return arr.sort((a, b) =>
+        (a.summary?.no_show || 0) - (b.summary?.no_show || 0) ||
+        (b.summary?.yearAttendance || 0) - (a.summary?.yearAttendance || 0)
+      );
+    }
+    return arr.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'zh-Hant'));
   }
 
   function filterUsersByRole(users) {
@@ -688,7 +707,7 @@
       monthMap[m].push(fullDate);
     });
 
-    let users = Object.values(data).filter(u => (u.summary?.careerAttendance || 0) > 0);
+    let users = getActiveReportUsers_(data);
     users = filterUsersByRole(users);
     users = sortUsers(users);
 
@@ -698,7 +717,7 @@
     }
 
     let html = `
-      <div class="report-note">📌 只列出有執勤過的名單</div>
+      <div class="report-note">📌 只列出有執勤過的名單（已排除 bbt990～bbt999 帳號）</div>
     `;
 
     users.forEach(u => {
@@ -902,12 +921,12 @@
   }
 
   function renderSummary(data) {
-    let users = Object.values(data).filter(u => (u.summary?.careerAttendance || 0) > 0);
+    let users = getActiveReportUsers_(data);
     users = filterUsersByRole(users);
     users = sortUsers(users);
 
     let html = `
-      <div class="report-note">📌 只列出有執勤過的名單</div>
+      <div class="report-note">📌 只列出有執勤過的名單（已排除 bbt990～bbt999 帳號）</div>
     `;
 
     if (!users.length) {
@@ -968,7 +987,7 @@
   }
 
   function updateRoleTabCount(data) {
-    const allUsers = Object.values(data).filter(u => (u.summary?.careerAttendance || 0) > 0);
+    const allUsers = getActiveReportUsers_(data);
     const judgeUsers = allUsers.filter(u => {
       const roles = String(u.roles || '');
       return roles.includes('judge') || roles.includes('chief_judge');
