@@ -33,7 +33,40 @@
       border:1px solid #e2e8f0;
     }
     
-    .filter-bar{ display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+    .filter-bar{
+      display:flex;
+      flex-wrap:wrap;
+      gap:10px 18px;
+      align-items:center;
+      justify-content:space-between;
+    }
+    .filter-range-group{
+      display:flex;
+      flex-wrap:wrap;
+      gap:8px 14px;
+      align-items:center;
+    }
+    .filter-item{
+      display:inline-flex;
+      align-items:center;
+      gap:5px;
+      font-size:13px;
+      font-weight:700;
+      color:#1e293b;
+      cursor:pointer;
+      white-space:nowrap;
+      user-select:none;
+    }
+    .filter-item input[type="radio"],
+    .filter-item input[type="checkbox"]{
+      width:15px;
+      height:15px;
+      margin:0;
+      padding:0;
+      flex:0 0 auto;
+      accent-color:#2563eb;
+      cursor:pointer;
+    }
     
     table{ width:100%; border-collapse:collapse; font-size:14px; }
     th, td{ border:1px solid #e0e0e0; padding:6px 8px; text-align:center; }
@@ -63,6 +96,20 @@
     .styled-table th{ background:#f8fafc; color:#334155; border-bottom:2px solid #e2e8f0; }
     .styled-table th, .styled-table td{ padding:6px 8px; line-height:1.4; border-color:#f1f5f9; }
     .styled-table input, .styled-table select{ height:32px; padding:2px 6px; font-size:13px; box-sizing:border-box; border-radius:6px; border:1px solid #cbd5e1; }
+    .time-cell-badge{
+      display:inline-flex;
+      align-items:center;
+      justify-content:center;
+      padding:3px 9px;
+      border-radius:8px;
+      background:#eff6ff;
+      border:1px solid #bfdbfe;
+      color:#1d4ed8;
+      font-size:14px;
+      font-weight:900;
+      letter-spacing:0.03em;
+      white-space:nowrap;
+    }
     
     /* New Game */
     .new-game-row{ background:#fff7d6; border-radius:10px; padding:12px; margin-bottom:10px; border:1px solid #fde047; }
@@ -100,34 +147,133 @@
     .game-kpi-value{ margin-top:6px; font-size:36px; font-weight:900; color:#0f172a; }
     
     /* Tournament Block */
-    .tournament-block{ margin-bottom:20px; }
+    .tournament-block{ margin-bottom:22px; }
     .tournament-title{
       background: linear-gradient(90deg, #0f172a, #1e3a8a);
       color:white; padding:14px 18px; border-radius:14px; font-size:17px; font-weight:900;
       box-shadow: 0 4px 12px rgba(15,23,42,.2); margin-bottom:10px;
     }
+
+    /* Date Group Box（相同日期外框） */
+    .date-group-box{
+      border: 2px solid #bfdbfe;
+      border-radius: 14px;
+      background: #ffffff;
+      overflow: hidden;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.06);
+    }
+    .date-group-box:last-child{
+      margin-bottom: 0;
+    }
+    .date-group-header{
+      background: linear-gradient(90deg, #eff6ff, #f8fafc);
+      border-bottom: 1.5px solid #bfdbfe;
+      padding: 9px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .date-group-title{
+      font-size: 14px;
+      font-weight: 900;
+      color: #1e3a8a;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .date-group-count{
+      font-size: 12px;
+      font-weight: 800;
+      color: #1d4ed8;
+      background: #dbeafe;
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+    .date-group-mobile-body{
+      padding: 10px;
+      background: #f8fafc;
+    }
     
-    .page-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+    .page-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
     .page-title{ font-size:24px; font-weight:900; color:#0f172a; }
     .page-subtitle{ font-size:13px; margin-top:4px; color:#64748b; }
 
     /* Mobile Support */
     .desktop-table{ display:block; }
     .mobile-game-list{ display:none; }
-    .mobile-game-card{ background:#fff; border-radius:14px; padding:14px; margin-bottom:10px; border:1px solid #e2e8f0; box-shadow:0 2px 8px rgba(0,0,0,.04); }
+    .mobile-game-card{ background:#fff; border-radius:12px; padding:12px; margin-bottom:8px; border:1px solid #e2e8f0; box-shadow:0 1px 4px rgba(0,0,0,.04); }
+    .mobile-game-card:last-child{ margin-bottom:0; }
     .mobile-game-header{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
     .game-code{ color:#2563eb; font-size:16px; font-weight:900; }
-    .mobile-game-time{ font-size:14px; font-weight:700; margin-bottom:4px; color:#1e293b; }
+    .mobile-game-time-row{
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      gap:6px 8px;
+      margin-bottom:6px;
+      font-size:13px;
+      color:#334155;
+      font-weight:700;
+    }
+    .time-pill{
+      display:inline-flex;
+      align-items:center;
+      gap:4px;
+      padding:2px 8px;
+      border-radius:7px;
+      background:#dbeafe;
+      color:#1e40af;
+      font-size:14px;
+      font-weight:900;
+      letter-spacing:0.02em;
+    }
+    .time-meta-sep{
+      color:#cbd5e1;
+      font-weight:400;
+    }
     .mobile-game-league{ font-size:13px; color:#475569; font-weight:700; margin-bottom:6px; }
     .mobile-game-match{ font-size:16px; font-weight:900; margin-top:6px; margin-bottom:10px; color:#0f172a; }
     .mobile-game-actions{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
     .mobile-game-actions button{ height:36px; border:none; border-radius:8px; background:#f1f5f9; font-weight:700; }
     .mobile-game-close{ margin-top:10px; color:#94a3b8; font-weight:700; font-size:13px; text-align:center; }
 
-    .mobile-kpi-bar{ display:flex; justify-content:space-around; align-items:center; padding:12px; margin-bottom:16px; background:#fff; border-radius:14px; border:1px solid #e2e8f0; }
-    .mobile-kpi-bar div{ text-align:center; }
-    .mobile-kpi-bar span{ display:block; font-size:12px; color:#64748b; font-weight:700; }
-    .mobile-kpi-bar b{ font-size:20px; font-weight:900; color:#0f172a; }
+    .mobile-kpi-bar{
+      display:grid;
+      grid-template-columns:repeat(4, minmax(0, 1fr));
+      gap:4px;
+      padding:10px 8px;
+      margin-bottom:12px;
+      background:#fff;
+      border-radius:14px;
+      border:1px solid #e2e8f0;
+      box-shadow:0 2px 8px rgba(15,23,42,.04);
+    }
+    .mobile-kpi-bar > div{
+      text-align:center;
+      min-width:0;
+      padding:2px 4px;
+      border-right:1px solid #f1f5f9;
+    }
+    .mobile-kpi-bar > div:last-child{ border-right:none; }
+    .mobile-kpi-bar span{
+      display:block;
+      font-size:11px;
+      color:#64748b;
+      font-weight:700;
+      white-space:nowrap;
+    }
+    .mobile-kpi-bar b{
+      display:block;
+      margin-top:2px;
+      font-size:18px;
+      line-height:1.15;
+      font-weight:900;
+      color:#0f172a;
+      white-space:nowrap;
+    }
 
     #importPreview{ max-height:300px; overflow:auto; border-radius:10px; }
 
@@ -140,9 +286,24 @@
     @media(max-width:768px){
       .game-kpi-grid{ grid-template-columns:repeat(2,1fr); }
       .game-kpi-value{ font-size:26px; }
-      .main{ padding:12px; }
+      .main{ padding:10px 12px; }
+      .page-header{ margin-bottom:10px; }
+      .page-title{ font-size:20px; }
+      .page-subtitle{ font-size:12px; margin-top:2px; }
+      .panel{ padding:12px; border-radius:14px; margin-bottom:12px; }
+      .filter-bar{ gap:8px 10px; }
+      .filter-range-group{ gap:6px 10px; }
+      .filter-item{ font-size:12.5px; gap:4px; }
+      .tournament-title{ padding:11px 14px; font-size:15px; border-radius:12px; }
       .desktop-table{ display:none; }
       .mobile-game-list{ display:block; }
+    }
+
+    @media(max-width:380px){
+      .mobile-kpi-bar{ padding:8px 4px; gap:2px; }
+      .mobile-kpi-bar span{ font-size:10px; }
+      .mobile-kpi-bar b{ font-size:16px; }
+      .filter-item{ font-size:12px; }
     }
   </style>
 </head>
@@ -250,17 +411,23 @@
         <!-- Filter Panel -->
         <div class="panel">
           <div class="filter-bar">
-            <label class="font-bold text-sm cursor-pointer flex items-center gap-1.5">
-              <input type="radio" id="rangeAll" name="range" value="all" checked> 全部賽事
-            </label>
-            <label class="font-bold text-sm cursor-pointer flex items-center gap-1.5">
-              <input type="radio" id="rangeWeek" name="range" value="week"> 本週場次
-            </label>
-            <label class="font-bold text-sm cursor-pointer flex items-center gap-1.5">
-              <input type="radio" id="rangeMonth" name="range" value="month"> 本月場次
-            </label>
-            <label class="font-bold text-sm cursor-pointer flex items-center gap-1.5 ml-auto">
-              <input type="checkbox" id="showExpired"> 顯示已完成賽事
+            <div class="filter-range-group">
+              <label class="filter-item">
+                <input type="radio" id="rangeAll" name="range" value="all" checked>
+                <span>全部賽事</span>
+              </label>
+              <label class="filter-item">
+                <input type="radio" id="rangeWeek" name="range" value="week">
+                <span>本週場次</span>
+              </label>
+              <label class="filter-item">
+                <input type="radio" id="rangeMonth" name="range" value="month">
+                <span>本月場次</span>
+              </label>
+            </div>
+            <label class="filter-item">
+              <input type="checkbox" id="showExpired">
+              <span>顯示已完成賽事</span>
             </label>
           </div>
         </div>
@@ -312,6 +479,16 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  function formatDateWithWeekday(dateStr) {
+    if (!dateStr) return '未定日期';
+    const parts = String(dateStr).split('-');
+    if (parts.length !== 3) return dateStr;
+    const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    if (isNaN(d)) return dateStr;
+    const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+    return `${dateStr}（週${weekdays[d.getDay()]}）`;
   }
 
   function extractUniqueGameOptions(games) {
@@ -776,6 +953,17 @@
 
     let html = '';
     Object.keys(groups).sort((a, b) => a.localeCompare(b, 'zh-Hant')).forEach(tournament => {
+      const dateGroups = [];
+      const dateMap = {};
+      groups[tournament].forEach(g => {
+        const dKey = g._date || '未定日期';
+        if (!dateMap[dKey]) {
+          dateMap[dKey] = { date: dKey, items: [] };
+          dateGroups.push(dateMap[dKey]);
+        }
+        dateMap[dKey].items.push(g);
+      });
+
       html += `
         <div class="tournament-block">
           <div class="tournament-title">
@@ -784,88 +972,109 @@
           </div>
           <div class="panel">
             <div class="desktop-table">
-              <table class="styled-table">
-                <thead>
-                  <tr>
-                    <th>場次</th>
-                    <th>日期</th>
-                    <th>時間</th>
-                    <th>賽事資訊</th>
-                    <th>對戰</th>
-                    <th>裁判數</th>
-                    <th>時長</th>
-                    <th>狀態</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-      `;
-
-      groups[tournament].forEach(g => {
-        const isDone = Number(g.status) === 4 || statusText(g.status, g) === '已結束';
-        html += `
-          <tr id="row_${g.game_id}" style="${isDone ? 'opacity:.55;' : ''}">
-            <td><span style="font-weight:900; color:#2563eb;">${escapeHtml(g.game_code || '')}</span></td>
-            <td>${escapeHtml(g._date || '-')}</td>
-            <td>${escapeHtml(g._time || '-')}</td>
-            <td>
-              <div style="text-align:left; line-height:1.6;">
-                <div><b>賽事：</b>${escapeHtml(g.tournament || '-')}</div>
-                <div><b>組別：</b>${escapeHtml(g.category || '-')}</div>
-                <div><b>場地：</b>${escapeHtml(g.field || '-')}</div>
-              </div>
-            </td>
-            <td>
-              <div style="text-align:left; line-height:1.6; font-weight:600;">
-                <div>客：${escapeHtml(g.away_team || '-')}</div>
-                <div>主：${escapeHtml(g.home_team || '-')}</div>
-              </div>
-            </td>
-            <td><span style="font-weight:700;">${g.umpire_count || 0}</span> 席</td>
-            <td><span style="color:#ea580c; font-weight:700;">${g.duration || 0}</span> 分</td>
-            <td><span class="status-badge status-${g.status || 0}">${statusText(g.status, g)}</span></td>
-            <td>
-              ${isDone ? `<span style="color:#94a3b8; font-size:12px; font-weight:600;">已結案</span>` : `
-                <div style="display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
-                  <button onclick="editRow(${g.game_id})" title="修改" style="padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1; background:#fff;">✏️</button>
-                  <button onclick="location.href='judge_dashboard_admin.html?gameId=${g.game_id}'" title="裁判派遣" style="padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1; background:#fff;">⚖️</button>
-                  <button onclick="location.href='record_dashboard_admin.html?gameId=${g.game_id}'" title="紀錄派遣" style="padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1; background:#fff;">📝</button>
-                  <button onclick="deleteGame(${g.game_id})" title="刪除" style="padding:4px 8px; border-radius:6px; border:1px solid #fecaca; background:#fef2f2; color:#dc2626;">🗑️</button>
+              ${dateGroups.map(dg => `
+                <div class="date-group-box">
+                  <div class="date-group-header">
+                    <div class="date-group-title">
+                      <span>📅 ${escapeHtml(formatDateWithWeekday(dg.date))}</span>
+                    </div>
+                    <span class="date-group-count">共 ${dg.items.length} 場</span>
+                  </div>
+                  <table class="styled-table">
+                    <thead>
+                      <tr>
+                        <th>場次</th>
+                        <th>時間</th>
+                        <th>賽事資訊</th>
+                        <th>對戰</th>
+                        <th>裁判數</th>
+                        <th>時長</th>
+                        <th>狀態</th>
+                        <th>操作</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${dg.items.map(g => {
+                        const isDone = Number(g.status) === 4 || statusText(g.status, g) === '已結束';
+                        return `
+                          <tr id="row_${g.game_id}" style="${isDone ? 'opacity:.55;' : ''}">
+                            <td><span style="font-weight:900; color:#2563eb;">${escapeHtml(g.game_code || '')}</span></td>
+                            <td><span class="time-cell-badge">🕒 ${escapeHtml(g._time || '-')}</span></td>
+                            <td>
+                              <div style="text-align:left; line-height:1.6;">
+                                <div><b>賽事：</b>${escapeHtml(g.tournament || '-')}</div>
+                                <div><b>組別：</b>${escapeHtml(g.category || '-')}</div>
+                                <div><b>場地：</b>${escapeHtml(g.field || '-')}</div>
+                              </div>
+                            </td>
+                            <td>
+                              <div style="text-align:left; line-height:1.6; font-weight:600;">
+                                <div>客：${escapeHtml(g.away_team || '-')}</div>
+                                <div>主：${escapeHtml(g.home_team || '-')}</div>
+                              </div>
+                            </td>
+                            <td><span style="font-weight:700;">${g.umpire_count || 0}</span> 席</td>
+                            <td><span style="color:#ea580c; font-weight:700;">${g.duration || 0}</span> 分</td>
+                            <td><span class="status-badge status-${g.status || 0}">${statusText(g.status, g)}</span></td>
+                            <td>
+                              ${isDone ? `<span style="color:#94a3b8; font-size:12px; font-weight:600;">已結案</span>` : `
+                                <div style="display:flex; gap:4px; justify-content:center; flex-wrap:wrap;">
+                                  <button onclick="editRow(${g.game_id})" title="修改" style="padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1; background:#fff;">✏️</button>
+                                  <button onclick="location.href='judge_dashboard_admin.html?gameId=${g.game_id}'" title="裁判派遣" style="padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1; background:#fff;">⚖️</button>
+                                  <button onclick="location.href='record_dashboard_admin.html?gameId=${g.game_id}'" title="紀錄派遣" style="padding:4px 8px; border-radius:6px; border:1px solid #cbd5e1; background:#fff;">📝</button>
+                                  <button onclick="deleteGame(${g.game_id})" title="刪除" style="padding:4px 8px; border-radius:6px; border:1px solid #fecaca; background:#fef2f2; color:#dc2626;">🗑️</button>
+                                </div>
+                              `}
+                            </td>
+                          </tr>
+                        `;
+                      }).join('')}
+                    </tbody>
+                  </table>
                 </div>
-              `}
-            </td>
-          </tr>
-        `;
-      });
-
-      html += `
-                </tbody>
-              </table>
+              `).join('')}
             </div>
             
             <div class="mobile-game-list">
-              ${groups[tournament].map(g => {
-                const isDone = Number(g.status) === 4 || statusText(g.status, g) === '已結束';
-                return `
-                  <div class="mobile-game-card">
-                    <div class="mobile-game-header">
-                      <span class="game-code">${escapeHtml(g.game_code || '-')}</span>
-                      <span class="status-badge status-${g.status || 0}">${statusText(g.status, g)}</span>
+              ${dateGroups.map(dg => `
+                <div class="date-group-box">
+                  <div class="date-group-header">
+                    <div class="date-group-title">
+                      <span>📅 ${escapeHtml(formatDateWithWeekday(dg.date))}</span>
                     </div>
-                    <div class="mobile-game-league">${escapeHtml(g.tournament || '-')}${g.category ? `｜${escapeHtml(g.category)}` : ''}｜${g.umpire_count || 0}人制</div>
-                    <div class="mobile-game-time">🕒 ${escapeHtml(g._date || '-')} ${escapeHtml(g._time || '-')}（${g.duration || 0}分）｜ 📍 ${escapeHtml(g.field || '-')}</div>
-                    <div class="mobile-game-match">${escapeHtml(g.away_team || '-')} <span style="color:#94a3b8; margin:0 4px; font-weight:400;">vs</span> ${escapeHtml(g.home_team || '-')}</div>
-                    ${isDone ? `<div class="mobile-game-close">已結案</div>` : `
-                      <div class="mobile-game-actions">
-                        <button onclick="editMobileGame(${g.game_id})">✏️ 編輯</button>
-                        <button onclick="location.href='judge_dashboard_admin.html?gameId=${g.game_id}'">⚖️ 裁判</button>
-                        <button onclick="location.href='record_dashboard_admin.html?gameId=${g.game_id}'">📝 紀錄</button>
-                        <button onclick="deleteGame(${g.game_id})" style="color:#dc2626;">🗑️ 刪除</button>
-                      </div>
-                    `}
+                    <span class="date-group-count">共 ${dg.items.length} 場</span>
                   </div>
-                `;
-              }).join('')}
+                  <div class="date-group-mobile-body">
+                    ${dg.items.map(g => {
+                      const isDone = Number(g.status) === 4 || statusText(g.status, g) === '已結束';
+                      return `
+                        <div class="mobile-game-card">
+                          <div class="mobile-game-header">
+                            <span class="game-code">${escapeHtml(g.game_code || '-')}</span>
+                            <span class="status-badge status-${g.status || 0}">${statusText(g.status, g)}</span>
+                          </div>
+                          <div class="mobile-game-league">${escapeHtml(g.tournament || '-')}${g.category ? `｜${escapeHtml(g.category)}` : ''}｜${g.umpire_count || 0}人制</div>
+                          <div class="mobile-game-time-row">
+                            <span class="time-pill">🕒 ${escapeHtml(g._time || '-')}</span>
+                            <span>${g.duration || 0}分</span>
+                            <span class="time-meta-sep">|</span>
+                            <span>📍 ${escapeHtml(g.field || '-')}</span>
+                          </div>
+                          <div class="mobile-game-match">${escapeHtml(g.away_team || '-')} <span style="color:#94a3b8; margin:0 4px; font-weight:400;">vs</span> ${escapeHtml(g.home_team || '-')}</div>
+                          ${isDone ? `<div class="mobile-game-close">已結案</div>` : `
+                            <div class="mobile-game-actions">
+                              <button onclick="editMobileGame(${g.game_id})">✏️ 編輯</button>
+                              <button onclick="location.href='judge_dashboard_admin.html?gameId=${g.game_id}'">⚖️ 裁判</button>
+                              <button onclick="location.href='record_dashboard_admin.html?gameId=${g.game_id}'">📝 紀錄</button>
+                              <button onclick="deleteGame(${g.game_id})" style="color:#dc2626;">🗑️ 刪除</button>
+                            </div>
+                          `}
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              `).join('')}
             </div>
           </div>
         </div>
@@ -881,7 +1090,7 @@
     box.className = 'panel';
 
     box.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
         <b style="font-size:16px; color:#0f172a;">➕ 新增賽事場次</b>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
           <button onclick="addRow()" style="background:#2563eb; color:#fff; border:none; border-radius:8px; font-weight:700; padding:6px 12px;">＋新增列</button>
@@ -919,7 +1128,6 @@
     const div = document.createElement('div');
     div.className = 'new-game-row';
 
-    // 預設帶入最新一筆賽事名稱，減少重複選取動作
     const defaultTournament = window._gameOptions.tournaments.length === 1
       ? window._gameOptions.tournaments[0]
       : '';
@@ -1144,7 +1352,6 @@
 
     tr.innerHTML = `
       <td><input id="e_code_${id}" value="${escapeHtml(game.game_code || '')}"></td>
-      <td><input type="date" id="e_date_${id}" value="${escapeHtml(game.date || '')}"></td>
       <td><input type="time" id="e_time_${id}" value="${escapeHtml(game.time || '')}"></td>
       <td>
         <div style="text-align:left; display:flex; flex-direction:column; gap:4px; min-width:165px;">
@@ -1181,6 +1388,7 @@
 
   function saveRow(id){
     const tr = document.getElementById('row_' + id);
+    const game = window._games.find(g => Number(g.game_id) === Number(id));
     const tournament = readComboValue(tr, 'tournament');
     const category = readComboValue(tr, 'category');
     const field = readComboValue(tr, 'field');
@@ -1192,7 +1400,7 @@
       action: 'updateGameFull',
       game_id: id,
       game_code: document.getElementById(`e_code_${id}`)?.value.trim() || '',
-      date: document.getElementById(`e_date_${id}`)?.value || '',
+      date: game?.date || '',
       time: document.getElementById(`e_time_${id}`)?.value || '',
       duration: Number(document.getElementById(`e_duration_${id}`)?.value || 0),
       tournament,
