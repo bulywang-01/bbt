@@ -113,12 +113,12 @@
       white-space: nowrap;
     }
     .signup-table tbody td {
-      padding: 10px 8px;
+      padding: 11px 8px;
       border-top: 1px solid transparent;
       border-bottom: 1px solid transparent;
       text-align: center;
-      vertical-align: middle;
-      line-height: 1.6;
+      vertical-align: middle !important;
+      line-height: 1.55;
       font-size: 14px !important;
       background-color: var(--cat-bg, #ffffff);
     }
@@ -145,6 +145,9 @@
     .signup-table tbody tr.cat-group-end td:last-child {
       border-bottom-right-radius: 8px;
     }
+    .signup-table tbody tr.cat-group-row + tr.cat-group-start td {
+      border-top-width: 1.5px;
+    }
     .signup-table tbody tr.expired {
       opacity: 0.72;
     }
@@ -165,6 +168,7 @@
       color: #2563eb;
       font-weight: 900;
       font-size: 14px !important;
+      display: inline-block;
     }
     .time-chip {
       display: inline-flex;
@@ -200,7 +204,9 @@
       font-weight: 600;
     }
 
-    .slot-wrap {
+    /* 站位格統一高度與對齊 */
+    .slot-cell-box {
+      min-height: 52px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -211,10 +217,23 @@
       font-size: 14px !important;
       color: #0f172a;
       font-weight: 700;
+      line-height: 1.35;
     }
     .slot-name.is-me {
       color: #1d4ed8;
       font-weight: 900;
+    }
+    .slot-placeholder {
+      color: #64748b;
+      font-size: 13.5px !important;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .slot-dash {
+      color: #94a3b8;
+      font-size: 14px !important;
+      font-weight: 700;
+      line-height: 1.35;
     }
     .merged-conflict-box {
       display: inline-flex;
@@ -222,6 +241,7 @@
       align-items: center;
       justify-content: center;
       gap: 3px;
+      min-height: 52px;
       padding: 7px 14px;
       border-radius: 8px;
       background: #fff7ed;
@@ -265,14 +285,19 @@
       color: #ffffff;
     }
     .slot-cancel-btn {
-      padding: 2px 7px;
-      border-radius: 6px;
+      padding: 1px 7px;
+      height: 20px;
+      border-radius: 5px;
       border: 1px solid #fecaca;
       background: #fef2f2;
       color: #dc2626;
-      font-size: 12px !important;
+      font-size: 11.5px !important;
       font-weight: 700;
+      line-height: 1;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
   }
 </style>
@@ -570,7 +595,7 @@ function renderSingleJudgeButton(g, role, label, isPast) {
 
   if (slot) {
     return `
-      <div class="slot-wrap">
+      <div class="slot-cell-box">
         <span class="slot-name ${isMe ? 'is-me' : ''}">${escapeHtml(getName(slot))}</span>
         ${isMe && !isPast ? `<button type="button" class="slot-cancel-btn" onclick="handleSlotClick('${g.game_id}','${role}')">取消</button>` : ''}
       </div>
@@ -578,15 +603,15 @@ function renderSingleJudgeButton(g, role, label, isPast) {
   }
 
   if (isPast) {
-    return `<span style="color:#94a3b8;">—</span>`;
+    return `<div class="slot-cell-box"><span class="slot-dash">—</span></div>`;
   }
 
   if (myRoleInGame) {
-    return `<span style="color:#64748b; font-size:13px; font-weight:700;">待位</span>`;
+    return `<div class="slot-cell-box"><span class="slot-placeholder">待位</span></div>`;
   }
 
   return `
-    <div class="slot-wrap">
+    <div class="slot-cell-box">
       <button type="button"
         class="slot-btn signup-btn ${isTempSelected ? 'selected' : ''}"
         data-game="${g.game_id}"
@@ -620,7 +645,7 @@ function renderGameSignupColumns(g, headerSlots, isPast, dayList) {
   return headerSlots.map(([hRole]) => {
     const matchSlot = gameSlots.find(([r]) => r === hRole);
     if (!matchSlot) {
-      return `<td><span style="color:#cbd5e1;">—</span></td>`;
+      return `<td><div class="slot-cell-box"><span class="slot-dash">—</span></div></td>`;
     }
     const [role, label] = matchSlot;
     return `<td>${renderSingleJudgeButton(g, role, label, isPast)}</td>`;
