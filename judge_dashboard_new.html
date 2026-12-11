@@ -96,24 +96,31 @@
 
     .signup-table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: separate;
       border-spacing: 0;
       font-size: 14px !important;
       font-family: 'Noto Sans TC', sans-serif !important;
       color: #0f172a;
     }
+    .signup-table col.col-code { width: 12%; }
+    .signup-table col.col-time { width: 11%; }
+    .signup-table col.col-info { width: 22%; }
+    .signup-table col.col-match { width: 19%; }
+    .signup-table col.col-slot { width: auto; }
+
     .signup-table thead th {
       background: #f8fafc;
       color: #334155;
       font-weight: 700;
       font-size: 14px !important;
-      padding: 9px 8px;
+      padding: 9px 6px;
       border-bottom: 2px solid #e2e8f0;
       text-align: center;
       white-space: nowrap;
     }
     .signup-table tbody td {
-      padding: 11px 8px;
+      padding: 11px 6px;
       border-top: 1px solid transparent;
       border-bottom: 1px solid transparent;
       text-align: center;
@@ -121,6 +128,7 @@
       line-height: 1.55;
       font-size: 14px !important;
       background-color: var(--cat-bg, #ffffff);
+      word-break: break-word;
     }
 
     /* 同組別群組外框與底色 */
@@ -236,16 +244,18 @@
       line-height: 1.35;
     }
     .merged-conflict-box {
-      display: inline-flex;
+      display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 3px;
+      width: 100%;
       min-height: 52px;
       padding: 7px 14px;
       border-radius: 8px;
       background: #fff7ed;
       border: 1px solid #fdba74;
+      box-sizing: border-box;
     }
     .merged-conflict-title {
       color: #ea580c;
@@ -682,6 +692,13 @@ function renderDesktopLeagueBlock(tournamentName, leagueGames) {
           <span class="day-bar-pill">共 ${dayList.length} 場</span>
         </div>
         <table class="signup-table">
+          <colgroup>
+            <col class="col-code">
+            <col class="col-time">
+            <col class="col-info">
+            <col class="col-match">
+            ${headerSlots.map(() => `<col class="col-slot">`).join('')}
+          </colgroup>
           <thead>
             <tr>
               <th>場次</th>
