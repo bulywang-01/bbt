@@ -96,31 +96,39 @@
 
     .signup-table {
       width: 100%;
+      table-layout: fixed;
       border-collapse: separate;
       border-spacing: 0;
       font-size: 14px !important;
       font-family: 'Noto Sans TC', sans-serif !important;
       color: #0f172a;
     }
+    .signup-table col.col-code { width: 13%; }
+    .signup-table col.col-time { width: 12%; }
+    .signup-table col.col-info { width: 24%; }
+    .signup-table col.col-match { width: 21%; }
+    .signup-table col.col-slot { width: auto; }
+
     .signup-table thead th {
       background: #f8fafc;
       color: #334155;
       font-weight: 700;
       font-size: 14px !important;
-      padding: 9px 8px;
+      padding: 9px 6px;
       border-bottom: 2px solid #e2e8f0;
       text-align: center;
       white-space: nowrap;
     }
     .signup-table tbody td {
-      padding: 10px 8px;
+      padding: 11px 6px;
       border-top: 1px solid transparent;
       border-bottom: 1px solid transparent;
       text-align: center;
-      vertical-align: middle;
-      line-height: 1.6;
+      vertical-align: middle !important;
+      line-height: 1.55;
       font-size: 14px !important;
       background-color: var(--cat-bg, #ffffff);
+      word-break: break-word;
     }
 
     .signup-table tbody tr.cat-group-row td:first-child {
@@ -144,26 +152,32 @@
     .signup-table tbody tr.cat-group-end td:last-child {
       border-bottom-right-radius: 8px;
     }
+    .signup-table tbody tr.cat-group-row + tr.cat-group-start td {
+      border-top-width: 1.5px;
+    }
     .signup-table tbody tr.expired {
       opacity: 0.72;
     }
 
-    .cat-tag {
-      display: inline-block;
-      padding: 1px 8px;
-      border-radius: 6px;
-      font-size: 13px !important;
-      font-weight: 700;
-      background-color: var(--cat-badge-bg, #dbeafe);
-      color: var(--cat-badge-text, #1e40af);
-      border: 1px solid var(--cat-border, #93c5fd);
-      margin-left: 2px;
+    .code-cell {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
     }
-
+    .cat-plain {
+      color: var(--cat-badge-text, #1e40af);
+      font-size: 12.5px !important;
+      font-weight: 800;
+      line-height: 1.25;
+    }
     .code-text {
       color: #2563eb;
       font-weight: 900;
       font-size: 14px !important;
+      display: inline-block;
+      line-height: 1.3;
     }
     .time-chip {
       display: inline-flex;
@@ -200,6 +214,7 @@
     }
 
     .slot-wrap {
+      min-height: 52px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -216,15 +231,18 @@
       font-weight: 900;
     }
     .merged-conflict-box {
-      display: inline-flex;
+      display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       gap: 3px;
+      width: 100%;
+      min-height: 52px;
       padding: 7px 14px;
       border-radius: 8px;
       background: #fff7ed;
       border: 1px solid #fdba74;
+      box-sizing: border-box;
     }
     .merged-conflict-title {
       color: #ea580c;
@@ -274,6 +292,19 @@
       cursor: pointer;
     }
   }
+
+  /* 手機版：已額滿與比賽狀態同一行並排 */
+  .mobile-status-row {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mobile-status-row > * {
+    margin: 0 !important;
+    flex-shrink: 0;
+  }
 </style>
 </head>
 
@@ -314,9 +345,47 @@ function loadHeader() {
     .catch(err => console.error('Header 載入失敗', err));
 }
 
+function relocateMobileGameStatus() {
+  const root = document.getElementById('content');
+  if (!root) return;
+
+  root.querySelectorAll('.game-card, .card, [class*="game-card"]').forEach(card => {
+    const statusCandidates = Array.from(card.querySelectorAll('span, div, badge, .badge, .status-badge, .game-status')).filter(el => {
+      if (el.children.length > 0) return false;
+      const txt = (el.textContent || '').trim();
+      return /^(已完賽|進行中|未開賽|已取消|已截止)$/.test(txt);
+    });
+    const statusEl = statusCandidates[0];
+    if (!statusEl) return;
+
+    const fullTextNodes = Array.from(card.querySelectorAll('*')).filter(el => {
+      if (el.children.length > 0) return false;
+      return /已額滿/.test((el.textContent || '').trim());
+    });
+    const fullNode = fullTextNodes[0];
+    if (!fullNode) return;
+
+    const fullAnchor = (fullNode.parentElement && fullNode.parentElement !== card)
+      ? fullNode.parentElement
+      : fullNode;
+
+    fullAnchor.classList.add('mobile-status-row');
+    if (statusEl.parentElement !== fullAnchor) {
+      fullAnchor.appendChild(statusEl);
+    }
+    card.dataset.statusRelocated = '1';
+  });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   loadHeader();
   loadGames();
+
+  const mobileRoot = document.getElementById('content');
+  if (mobileRoot) {
+    const observer = new MutationObserver(() => relocateMobileGameStatus());
+    observer.observe(mobileRoot, { childList: true, subtree: true });
+  }
 });
 </script>
 
@@ -378,22 +447,6 @@ function formatDateWithWeekday(dateStr) {
   return `${parts[0]}-${mm}-${dd}（週${weekdays[dObj.getDay()]}）`;
 }
 
-function applyCategoryBadgeColor() {
-  const colorMap = {
-    '大聯盟': '#2563eb',
-    '小聯盟': '#16a34a',
-    '六年級': '#d97706',
-    '五年級': '#9333ea',
-    'U12': '#ef4444'
-  };
-
-  document.querySelectorAll('.game-code.badge').forEach(el => {
-    const cat = el.dataset.category;
-    const color = colorMap[cat] || '#6b7280';
-    el.style.backgroundColor = color;
-  });
-}
-
 function hideLoading() {
   const overlay = document.getElementById('loadingOverlay');
   if (overlay) overlay.remove();
@@ -439,12 +492,6 @@ function cancelSelectedByDate() {
     alert(`已取消 ${date} 的 ${removed} 筆選擇`);
     render();
   }
-}
-
-function formatTime(t){
-  const d = new Date(t);
-  return d.getHours().toString().padStart(2,'0') + ':' +
-         d.getMinutes().toString().padStart(2,'0');
 }
 
 function rememberSelection(gameId, role, btn) {
@@ -568,11 +615,11 @@ function renderSingleRecordButton(g, role, label, isPast) {
   }
 
   if (isPast) {
-    return `<span style="color:#94a3b8;">—</span>`;
+    return `<div class="slot-wrap"><span style="color:#94a3b8;">—</span></div>`;
   }
 
   if (myRoleInGame) {
-    return `<span style="color:#64748b; font-size:13px; font-weight:700;">待位</span>`;
+    return `<div class="slot-wrap"><span style="color:#64748b; font-size:13px; font-weight:700;">待位</span></div>`;
   }
 
   return `
@@ -633,6 +680,13 @@ function renderDesktopLeagueBlock(tournamentName, leagueGames) {
           <span class="day-bar-pill">共 ${dayList.length} 場</span>
         </div>
         <table class="signup-table">
+          <colgroup>
+            <col class="col-code">
+            <col class="col-time">
+            <col class="col-info">
+            <col class="col-match">
+            ${roles.map(() => `<col class="col-slot">`).join('')}
+          </colgroup>
           <thead>
             <tr>
               <th>場次</th>
@@ -662,12 +716,16 @@ function renderDesktopLeagueBlock(tournamentName, leagueGames) {
 
               return `
                 <tr class="cat-group-row ${isStart ? 'cat-group-start' : ''} ${isEnd ? 'cat-group-end' : ''} ${isPast ? 'expired' : ''}" style="${rowStyle}">
-                  <td><span class="code-text">${escapeHtml(g.game_code || '-')}</span></td>
+                  <td>
+                    <div class="code-cell">
+                      <span class="cat-plain">${escapeHtml(catName)}</span>
+                      <span class="code-text">${escapeHtml(g.game_code || '-')}</span>
+                    </div>
+                  </td>
                   <td><span class="time-chip">🕒 ${escapeHtml(timeText)}</span></td>
                   <td>
                     <div class="info-box">
                       <div><span class="field-key">賽事：</span>${escapeHtml(g.tournament || '-')}</div>
-                      <div><span class="field-key">組別：</span><span class="cat-tag">${escapeHtml(catName)}</span></div>
                       <div><span class="field-key">場地：</span>${escapeHtml(g.field || '-')}</div>
                     </div>
                   </td>
@@ -832,78 +890,8 @@ function render(){
         }
       });
     });
-}
 
-function groupGamesForMobile(games) {
-  const map = {};
-  games.forEach(g => {
-    const date = g.date;
-    const category = g.category || '未分類';
-    if (!map[date]) map[date] = {};
-    if (!map[date][category]) map[date][category] = [];
-    map[date][category].push(g);
-  });
-
-  Object.values(map).forEach(catMap => {
-    Object.values(catMap).forEach(list => {
-      list.sort((a, b) => timeToMinutesSafe(a.time_range) - timeToMinutesSafe(b.time_range));
-    });
-  });
-
-  return map;
-}
-
-function renderMobilePosGrid(g) {
-  const isPast = isPastGame(g.date);
-  const roles = [
-    ['REC_MAIN','紀錄'],
-    ['REC_TRAINEE','見習'],
-    ['REC_VIDEO','影像']
-  ];
-
-  return `
-  <div class="mobile-pos-grid">
-    ${roles.map(([role,label])=>{
-      const slot = g.records?.[role];
-      const isMe = g.my_position === role;
-
-      if (slot){
-        return `
-          <div class="mobile-pos">
-            <span class="${isMe?'mobile-judge-me':''}">${getName(slot)}</span>
-            ${isMe && !isPast ? `<div class="mobile-cancel" onclick="handleSlotClick('${g.game_id}','${role}')">取消</div>` : ''}
-          </div>
-        `;
-      }
-
-      if (isPast){
-        return `<div class="mobile-pos">—</div>`;
-      }
-
-      if (g.my_position){
-        return `<div class="mobile-pos">待位</div>`;
-      }
-
-      return `
-        <div class="mobile-pos">
-          <div class="mobile-pos-btn" onclick="handleSlotClick('${g.game_id}','${role}')">${label}</div>
-        </div>
-      `;
-    }).join('')}
-  </div>
-  `;
-}
-
-function renderTimeHHmm(t) {
-  if (!t) return '';
-  if (typeof t === 'string') {
-    if (/^\d{1,2}:\d{2}$/.test(t)) return t;
-    return t;
-  }
-  if (t instanceof Date) {
-    return t.getHours().toString().padStart(2,'0') + ':' + t.getMinutes().toString().padStart(2,'0');
-  }
-  return String(t);
+  relocateMobileGameStatus();
 }
 
 function logout(){
