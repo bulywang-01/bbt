@@ -311,7 +311,7 @@
     }
   }
 
-  /* 手機版：已額滿與比賽狀態同一行並排 */
+  /* 手機版：已額滿 / 還缺 N 人 與比賽狀態同一行並排 */
   .mobile-status-row {
     display: flex !important;
     flex-direction: row !important;
@@ -378,7 +378,7 @@ function relocateMobileGameStatus() {
 
     const fullTextNodes = Array.from(card.querySelectorAll('*')).filter(el => {
       if (el.children.length > 0) return false;
-      return /已額滿/.test((el.textContent || '').trim());
+      return /(已額滿|還缺\s*\d+\s*人)/.test((el.textContent || '').trim());
     });
     const fullNode = fullTextNodes[0];
     if (!fullNode) return;
