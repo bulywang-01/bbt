@@ -179,6 +179,43 @@
       display: inline-block;
       line-height: 1.3;
     }
+    .game-status-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11.5px !important;
+      font-weight: 800;
+      line-height: 1.45;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .game-status-badge.st-done {
+      background: #fff7ed;
+      color: #c2410c;
+      border-color: #fed7aa;
+    }
+    .game-status-badge.st-live {
+      background: #fef2f2;
+      color: #dc2626;
+      border-color: #fecaca;
+    }
+    .game-status-badge.st-upcoming {
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
+    }
+    .game-status-badge.st-closed {
+      background: #f1f5f9;
+      color: #475569;
+      border-color: #cbd5e1;
+    }
+    .game-status-badge.st-cancel {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
     .time-chip {
       display: inline-flex;
       align-items: center;
@@ -435,6 +472,32 @@ function getCategoryStyle(categoryName, paletteIndexMap) {
     paletteIndexMap.set(key, paletteIndexMap.size % CATEGORY_PALETTES.length);
   }
   return CATEGORY_PALETTES[paletteIndexMap.get(key)];
+}
+
+function getGameStatusBadgeHtml(g) {
+  const rawStatus = g?.game_status ?? g?.match_status ?? g?.status_text ?? g?.status;
+  const textMap = {
+    0: ['未開賽', 'st-upcoming'],
+    1: ['進行中', 'st-live'],
+    2: ['已完賽', 'st-done'],
+    4: ['已截止', 'st-closed']
+  };
+
+  if (typeof rawStatus === 'number' || /^\d+$/.test(String(rawStatus ?? '').trim())) {
+    const code = Number(rawStatus);
+    if (textMap[code]) {
+      const [label, cls] = textMap[code];
+      return `<span class="game-status-badge ${cls}">${label}</span>`;
+    }
+  }
+
+  const txt = String(rawStatus ?? '').trim();
+  if (!txt) return '';
+  if (/完賽/.test(txt)) return `<span class="game-status-badge st-done">${escapeHtml(txt)}</span>`;
+  if (/進行|開打/.test(txt)) return `<span class="game-status-badge st-live">${escapeHtml(txt)}</span>`;
+  if (/取消/.test(txt)) return `<span class="game-status-badge st-cancel">${escapeHtml(txt)}</span>`;
+  if (/截止/.test(txt)) return `<span class="game-status-badge st-closed">${escapeHtml(txt)}</span>`;
+  return `<span class="game-status-badge st-upcoming">${escapeHtml(txt)}</span>`;
 }
 
 function getName(v){
@@ -761,6 +824,7 @@ function renderDesktopLeagueBlock(tournamentName, leagueGames) {
                     <div class="code-cell">
                       <span class="cat-plain">${escapeHtml(catName)}</span>
                       <span class="code-text">${escapeHtml(g.game_code || '-')}</span>
+                      ${getGameStatusBadgeHtml(g)}
                     </div>
                   </td>
                   <td><span class="time-chip">🕒 ${escapeHtml(timeText)}</span></td>
