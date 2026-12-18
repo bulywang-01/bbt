@@ -196,6 +196,16 @@
       color: #c2410c;
       border-color: #fed7aa;
     }
+    .game-status-badge.st-postpone {
+      background: #fefce8;
+      color: #a16207;
+      border-color: #fde047;
+    }
+    .game-status-badge.st-stop {
+      background: #fff1f2;
+      color: #be123c;
+      border-color: #fecdd3;
+    }
     .game-status-badge.st-live {
       background: #fef2f2;
       color: #dc2626;
@@ -348,7 +358,7 @@
     }
   }
 
-  /* 手機版：已額滿 / 還缺 N 人 與比賽狀態同一行並排 */
+  /* 手機版：已額滿 / 還缺 N 人 與賽事狀態同一行並排 */
   .mobile-status-row {
     display: flex !important;
     flex-direction: row !important;
@@ -359,6 +369,9 @@
   .mobile-status-row > * {
     margin: 0 !important;
     flex-shrink: 0;
+  }
+  .mobile-status-hidden {
+    display: none !important;
   }
 </style>
 </head>
@@ -400,19 +413,73 @@ function loadHeader() {
     .catch(err => console.error('Header 載入失敗', err));
 }
 
+function normalizeGameStatus(raw) {
+  if (raw === null || raw === undefined) return { label: '', cls: '' };
+  const s = String(raw).trim();
+  if (!s) return { label: '', cls: '' };
+
+  const low = s.toLowerCase();
+  if (/^(normal|open|scheduled|default)$/.test(low) || s === '正常') {
+    return { label: '', cls: '' };
+  }
+  if (/^(hold|postpone|postponed|delay|delayed|rain)$/.test(low) || /延賽|保留|順延/.test(s)) {
+    return { label: '延賽', cls: 'st-postpone' };
+  }
+  if (/^(suspend|suspended|stop|stopped|pause|paused)$/.test(low) || /停賽|中斷/.test(s)) {
+    return { label: '停賽', cls: 'st-stop' };
+  }
+  if (/^(cancel|canceled|cancelled|void)$/.test(low) || /取消/.test(s)) {
+    return { label: '已取消', cls: 'st-cancel' };
+  }
+  if (/^(finish|finished|done|completed|end|ended)$/.test(low) || /完賽|結束/.test(s)) {
+    return { label: '已完賽', cls: 'st-done' };
+  }
+  if (/^(live|playing|ingame)$/.test(low) || /進行|開打/.test(s)) {
+    return { label: '進行中', cls: 'st-live' };
+  }
+  if (/^(closed|expired|locked)$/.test(low) || /截止/.test(s)) {
+    return { label: '已截止', cls: 'st-closed' };
+  }
+  if (/^(upcoming|pending|not_started)$/.test(low) || /未開賽/.test(s)) {
+    return { label: '未開賽', cls: 'st-upcoming' };
+  }
+
+  if (/^\d+$/.test(s)) {
+    const code = Number(s);
+    if (code === 1) return { label: '進行中', cls: 'st-live' };
+    if (code === 2) return { label: '已完賽', cls: 'st-done' };
+    if (code === 3) return { label: '已取消', cls: 'st-cancel' };
+    if (code === 4) return { label: '已截止', cls: 'st-closed' };
+    return { label: '', cls: '' };
+  }
+
+  return { label: s, cls: 'st-upcoming' };
+}
+
+function getGameStatusBadgeHtml(g) {
+  const candidates = [
+    g?.game_status,
+    g?.match_status,
+    g?.status_text,
+    g?.hold_status,
+    g?.status
+  ];
+  for (const c of candidates) {
+    const norm = normalizeGameStatus(c);
+    if (norm.label) {
+      return `<span class="game-status-badge ${norm.cls}">${escapeHtml(norm.label)}</span>`;
+    }
+  }
+  return '';
+}
+
 function relocateMobileGameStatus() {
   const root = document.getElementById('content');
   if (!root) return;
 
-  root.querySelectorAll('.game-card, .card, [class*="game-card"]').forEach(card => {
-    const statusCandidates = Array.from(card.querySelectorAll('span, div, badge, .badge, .status-badge, .game-status')).filter(el => {
-      if (el.children.length > 0) return false;
-      const txt = (el.textContent || '').trim();
-      return /^(已完賽|進行中|未開賽|已取消|已截止)$/.test(txt);
-    });
-    const statusEl = statusCandidates[0];
-    if (!statusEl) return;
+  const statusRegex = /^(已完賽|進行中|未開賽|已取消|已截止|延賽|停賽|保留|順延|中斷)$/;
 
+  root.querySelectorAll('.game-card, .card, [class*="game-card"]').forEach(card => {
     const fullTextNodes = Array.from(card.querySelectorAll('*')).filter(el => {
       if (el.children.length > 0) return false;
       return /(已額滿|還缺\s*\d+\s*人)/.test((el.textContent || '').trim());
@@ -423,11 +490,32 @@ function relocateMobileGameStatus() {
     const fullAnchor = (fullNode.parentElement && fullNode.parentElement !== card)
       ? fullNode.parentElement
       : fullNode;
-
     fullAnchor.classList.add('mobile-status-row');
-    if (statusEl.parentElement !== fullAnchor) {
-      fullAnchor.appendChild(statusEl);
-    }
+
+    const statusCandidates = Array.from(card.querySelectorAll('span, div, button, badge, .badge, .status-badge, .game-status')).filter(el => {
+      if (el.children.length > 0) return false;
+      const txt = (el.textContent || '').trim();
+      return statusRegex.test(txt);
+    });
+
+    statusCandidates.forEach(statusEl => {
+      const txt = (statusEl.textContent || '').trim();
+      const norm = normalizeGameStatus(txt);
+      const label = norm.label || txt;
+      statusEl.textContent = label;
+      statusEl.classList.add('game-status-badge');
+      if (norm.cls) statusEl.classList.add(norm.cls);
+
+      const wrapper = statusEl.parentElement;
+      if (wrapper && wrapper !== card && wrapper !== fullAnchor && wrapper.children.length === 1 && (wrapper.textContent || '').trim() === txt) {
+        wrapper.classList.add('mobile-status-hidden');
+      }
+
+      if (statusEl.parentElement !== fullAnchor) {
+        fullAnchor.appendChild(statusEl);
+      }
+    });
+
     card.dataset.statusRelocated = '1';
   });
 }
@@ -472,32 +560,6 @@ function getCategoryStyle(categoryName, paletteIndexMap) {
     paletteIndexMap.set(key, paletteIndexMap.size % CATEGORY_PALETTES.length);
   }
   return CATEGORY_PALETTES[paletteIndexMap.get(key)];
-}
-
-function getGameStatusBadgeHtml(g) {
-  const rawStatus = g?.game_status ?? g?.match_status ?? g?.status_text ?? g?.status;
-  const textMap = {
-    0: ['未開賽', 'st-upcoming'],
-    1: ['進行中', 'st-live'],
-    2: ['已完賽', 'st-done'],
-    4: ['已截止', 'st-closed']
-  };
-
-  if (typeof rawStatus === 'number' || /^\d+$/.test(String(rawStatus ?? '').trim())) {
-    const code = Number(rawStatus);
-    if (textMap[code]) {
-      const [label, cls] = textMap[code];
-      return `<span class="game-status-badge ${cls}">${label}</span>`;
-    }
-  }
-
-  const txt = String(rawStatus ?? '').trim();
-  if (!txt) return '';
-  if (/完賽/.test(txt)) return `<span class="game-status-badge st-done">${escapeHtml(txt)}</span>`;
-  if (/進行|開打/.test(txt)) return `<span class="game-status-badge st-live">${escapeHtml(txt)}</span>`;
-  if (/取消/.test(txt)) return `<span class="game-status-badge st-cancel">${escapeHtml(txt)}</span>`;
-  if (/截止/.test(txt)) return `<span class="game-status-badge st-closed">${escapeHtml(txt)}</span>`;
-  return `<span class="game-status-badge st-upcoming">${escapeHtml(txt)}</span>`;
 }
 
 function getName(v){
