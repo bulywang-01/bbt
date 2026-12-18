@@ -311,12 +311,17 @@
     }
   }
 
-  /* 手機版：比賽狀態移到下方與「已額滿」並排 */
-  .mobile-status-inline {
-    display: inline-flex;
-    align-items: center;
-    margin-left: 8px;
-    vertical-align: middle;
+  /* 手機版：已額滿與比賽狀態同一行並排 */
+  .mobile-status-row {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    flex-wrap: nowrap !important;
+  }
+  .mobile-status-row > * {
+    margin: 0 !important;
+    flex-shrink: 0;
   }
 </style>
 </head>
@@ -363,17 +368,7 @@ function relocateMobileGameStatus() {
   if (!root) return;
 
   root.querySelectorAll('.game-card, .card, [class*="game-card"]').forEach(card => {
-    if (card.dataset.statusRelocated === '1') return;
-
-    const fullTextNodes = Array.from(card.querySelectorAll('*')).filter(el => {
-      if (el.children.length > 0) return false;
-      return /已額滿/.test((el.textContent || '').trim());
-    });
-    const fullAnchor = fullTextNodes[0]?.parentElement || null;
-    if (!fullAnchor) return;
-
     const statusCandidates = Array.from(card.querySelectorAll('span, div, badge, .badge, .status-badge, .game-status')).filter(el => {
-      if (el.closest('.mobile-status-inline')) return false;
       if (el.children.length > 0) return false;
       const txt = (el.textContent || '').trim();
       return /^(已完賽|進行中|未開賽|已取消|已截止)$/.test(txt);
@@ -381,10 +376,21 @@ function relocateMobileGameStatus() {
     const statusEl = statusCandidates[0];
     if (!statusEl) return;
 
-    const wrap = document.createElement('span');
-    wrap.className = 'mobile-status-inline';
-    wrap.appendChild(statusEl);
-    fullAnchor.appendChild(wrap);
+    const fullTextNodes = Array.from(card.querySelectorAll('*')).filter(el => {
+      if (el.children.length > 0) return false;
+      return /已額滿/.test((el.textContent || '').trim());
+    });
+    const fullNode = fullTextNodes[0];
+    if (!fullNode) return;
+
+    const fullAnchor = (fullNode.parentElement && fullNode.parentElement !== card)
+      ? fullNode.parentElement
+      : fullNode;
+
+    fullAnchor.classList.add('mobile-status-row');
+    if (statusEl.parentElement !== fullAnchor) {
+      fullAnchor.appendChild(statusEl);
+    }
     card.dataset.statusRelocated = '1';
   });
 }
