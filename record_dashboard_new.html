@@ -388,6 +388,26 @@
     flex-wrap: nowrap !important;
   }
   .mobile-status-row > * { margin: 0 !important; flex-shrink: 0; }
+
+  .mobile-tourney-type-inline {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.35;
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+    vertical-align: middle;
+    margin: 0 2px;
+  }
+  .mobile-tourney-type-inline.is-special {
+    background: #fef3c7;
+    color: #92400e;
+    border-color: #f59e0b;
+  }
 </style>
 </head>
 
@@ -440,6 +460,10 @@ function loadHeader() {
 }
 
 function formatTournamentTypeZh(raw) {
+  if (typeof formatTournamentTypeLabel === 'function') {
+    const lbl = String(formatTournamentTypeLabel(raw) || '').trim();
+    if (lbl) return lbl;
+  }
   const s = String(raw || '').trim();
   if (!s) return '';
   const map = {
@@ -472,6 +496,18 @@ function renderTournamentTypeBadge(raw) {
   if (!label) return '';
   const isSpecial = /(冠軍|季軍|四強|八強|淘汰|表演|熱身|友誼)/.test(label);
   return `<span class="tourney-type-pill ${isSpecial ? 'is-special' : ''}">${escapeHtml(label)}</span>`;
+}
+
+function getMobileTournamentTypeHtml(list) {
+  const types = Array.from(new Set(
+    (list || [])
+      .map(g => formatTournamentTypeZh(g?.tournament_type))
+      .filter(Boolean)
+  ));
+  if (!types.length) return '';
+  const label = types.join(' / ');
+  const isSpecial = /(冠軍|季軍|四強|八強|淘汰|表演|熱身|友誼)/.test(label);
+  return `<span class="mobile-tourney-type-inline ${isSpecial ? 'is-special' : ''}">${escapeHtml(label)}</span>`;
 }
 
 function normalizeGameStatus(raw) {
@@ -639,6 +675,17 @@ function getUserAssignedRoleInGame(g) {
   if (g.records) for (const [role, val] of Object.entries(g.records)) if (isSelfSlotValue(val)) return role;
   return '';
 }
+function getTeamConflictMessage(g) {
+  const cur = (session && session.user_id) ? session : s;
+  if (typeof isMyTeamConflict === 'function') {
+    try { if (isMyTeamConflict(g, cur)) return '不可報名自己母隊的比賽'; } catch (e) {}
+  }
+  const myTeam = String(cur?.team || cur?.team_name || '').trim();
+  if (myTeam && (myTeam === String(g.away_team || '').trim() || myTeam === String(g.home_team || '').trim())) {
+    return '不可報名自己母隊的比賽';
+  }
+  return '';
+}
 function getMatchingTimeConflictsForGame(g, dayList) {
   const myCat = String(g.category || '').trim(), myTimeStr = getTime(g), myMins = timeToMinutes(myTimeStr), conflicts = [];
   dayList.forEach(other => {
@@ -666,10 +713,14 @@ function renderSingleRecordButton(g, role, label, isPast) {
   return `<div class="slot-wrap"><button type="button" class="slot-btn signup-btn ${isTempSelected ? 'selected' : ''}" data-game="${g.game_id}" onclick="rememberSelection('${g.game_id}','${role}',this); if(typeof handleSlotClick==='function') handleSlotClick('${g.game_id}','${role}');">${label}</button></div>`;
 }
 function renderGameSignupColumns(g, roles, isPast, dayList) {
+  const teamConflict = getTeamConflictMessage(g);
+  if (teamConflict) {
+    return `<td colspan="${Math.max(1, roles.length)}"><div class="merged-conflict-box"><span class="merged-conflict-title">⚠️ ${escapeHtml(teamConflict)}</span></div></td>`;
+  }
   const myRoleInGame = getUserAssignedRoleInGame(g);
   const timeConflicts = !myRoleInGame && !isPast ? getMatchingTimeConflictsForGame(g, dayList) : [];
   if (timeConflicts.length > 0) {
-    return `<td colspan="${Math.max(1, roles.length)}"><div class="merged-conflict-box"><span class="merged-conflict-title">本日已有其他勤務</span><span class="merged-conflict-sub">${escapeHtml(timeConflicts[0])}</span></div></td>`;
+    return `<td colspan="${Math.max(1, roles.length)}"><div class="merged-conflict-box"><span class="merged-conflict-title">⚠️ 本日已有其他勤務</span><span class="merged-conflict-sub">${escapeHtml(timeConflicts[0])}</span></div></td>`;
   }
   return roles.map(([role, label]) => `<td>${renderSingleRecordButton(g, role, label, isPast)}</td>`).join('');
 }
@@ -711,13 +762,14 @@ function renderDesktopLeagueBlock(tournamentName, leagueGames) {
               const nextCat = idx < dayList.length - 1 ? String(dayList[idx + 1].category || '未分類').trim() : '';
               const pal = getCategoryStyle(catName, paletteIndexMap);
               const rowStyle = `--cat-bg:${pal.bg};--cat-border:${pal.border};--cat-accent:${pal.accent};--cat-badge-bg:${pal.badgeBg};--cat-badge-text:${pal.badgeText}`;
+              const matchCenterBadge = renderTournamentTypeBadge(g.tournament_type) || `<span class="match-vs">vs</span>`;
 
               return `
                 <tr class="cat-group-row ${catName !== prevCat ? 'cat-group-start' : ''} ${catName !== nextCat ? 'cat-group-end' : ''} ${isPast ? 'expired' : ''}" style="${rowStyle}">
                   <td><div class="code-cell"><span class="cat-plain">${escapeHtml(catName)}</span><span class="code-text">${escapeHtml(g.game_code || '-')}</span>${getGameStatusBadgeHtml(g)}</div></td>
                   <td><span class="time-chip">🕒 ${escapeHtml(getTime(g) || '-')}</span></td>
-                  <td><div class="venue-box"><span class="venue-name">${escapeHtml(g.field || '-')}</span>${renderTournamentTypeBadge(g.tournament_type)}</div></td>
-                  <td><div class="match-box"><span class="match-team-away">${escapeHtml(g.away_team || '-')}</span><span class="match-vs">vs</span><span class="match-team-home">${escapeHtml(g.home_team || '-')}</span></div></td>
+                  <td><div class="venue-box"><span class="venue-name">${escapeHtml(g.field || '-')}</span></div></td>
+                  <td><div class="match-box"><span class="match-team-away">${escapeHtml(g.away_team || '-')}</span>${matchCenterBadge}<span class="match-team-home">${escapeHtml(g.home_team || '-')}</span></div></td>
                   ${renderGameSignupColumns(g, roles, isPast, dayList)}
                 </tr>
               `;
@@ -803,13 +855,18 @@ function render(){
     list.forEach(g => (fieldMap[g.field || '未分類場地'] = fieldMap[g.field || '未分類場地'] || []).push(g));
     Object.keys(fieldMap).forEach(field => {
       const gamesInField = fieldMap[field];
+      const typeHtml = getMobileTournamentTypeHtml(gamesInField);
+      const midSep = typeHtml ? `｜${typeHtml}｜` : '｜';
       if (new Set(gamesInField.map(x=>x.category)).size > 1) {
-        root.innerHTML += `<div class="category-title">${field}</div><div class="card-grid">${sortGamesByCategoryThenTime(gamesInField).filter(g => Number(g.status || 0) !== 3).map(g => renderGameCard(g, { session, type:'record' })).join('')}</div>`;
+        root.innerHTML += `<div class="category-title">混合組${midSep}${escapeHtml(field)}</div><div class="card-grid">${sortGamesByCategoryThenTime(gamesInField).filter(g => Number(g.status || 0) !== 3).map(g => renderGameCard(g, { session, type:'record' })).join('')}</div>`;
       } else {
         const categoryMap = {};
         gamesInField.forEach(g => (categoryMap[g.category || '未分類'] = categoryMap[g.category || '未分類'] || []).push(g));
         Object.keys(categoryMap).forEach(cat => {
-          root.innerHTML += `<div class="category-title">${cat}</div><div class="card-grid">${sortGamesByCategoryThenTime(categoryMap[cat]).filter(g => Number(g.status || 0) !== 3).map(g => renderGameCard(g, { session, type:'record' })).join('')}</div>`;
+          const catList = sortGamesByCategoryThenTime(categoryMap[cat]).filter(g => Number(g.status || 0) !== 3);
+          const catTypeHtml = getMobileTournamentTypeHtml(catList);
+          const catMidSep = catTypeHtml ? `｜${catTypeHtml}｜` : '｜';
+          root.innerHTML += `<div class="category-title">${escapeHtml(cat)}${catMidSep}${escapeHtml(field)}</div><div class="card-grid">${catList.map(g => renderGameCard(g, { session, type:'record' })).join('')}</div>`;
         });
       }
     });
