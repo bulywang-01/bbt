@@ -10,6 +10,30 @@
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;800;900&display=swap');
 
+  .filter-extra-bar {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 4px 0 12px;
+    font-size: 13.5px;
+    color: #334155;
+  }
+  .toggle-completed-btn {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .toggle-completed-btn.active {
+    background: #1e3a8a;
+    border-color: #1e3a8a;
+    color: #ffffff;
+  }
+
   .desktop-signup-view { display: none; }
 
   @media (min-width: 769px) {
@@ -176,6 +200,26 @@
       display: inline-block;
       line-height: 1.3;
     }
+
+    .game-status-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11.5px !important;
+      font-weight: 800;
+      line-height: 1.45;
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+    .game-status-badge.st-done { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .game-status-badge.st-postpone { background: #fefce8; color: #a16207; border-color: #fde047; }
+    .game-status-badge.st-stop { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+    .game-status-badge.st-live { background: #fef2f2; color: #dc2626; border-color: #fecaca; }
+    .game-status-badge.st-upcoming { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .game-status-badge.st-closed { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
+    .game-status-badge.st-cancel { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
 
     .time-chip {
       display: inline-flex;
@@ -351,12 +395,28 @@
 
 <script src="js/auth.js"></script>
 <script src="js/config.js"></script>
-<script src="js/core.js?v=3"></script>
+<script src="js/core.js?v=5"></script>
 
 <div id="header-container"></div>
 
 <script>
 const session = (typeof getSession === 'function') ? getSession() : JSON.parse(localStorage.getItem('session_user')||'{}');
+window.showCompletedGames = false;
+window.__manualMonthSelected = false;
+
+function syncCompletedButtonUI() {
+  const btn = document.getElementById('toggleCompletedBtn');
+  if (!btn) return;
+  const active = Boolean(window.showCompletedGames);
+  btn.classList.toggle('active', active);
+  btn.textContent = active ? '✓ 顯示已完賽（開）' : '顯示已完賽（關）';
+}
+
+function toggleCompletedGames() {
+  window.showCompletedGames = !window.showCompletedGames;
+  syncCompletedButtonUI();
+  if (typeof render === 'function') render();
+}
 
 function loadHeader() {
   fetch('header.html')
@@ -414,6 +474,39 @@ function renderTournamentTypeBadge(raw) {
   return `<span class="tourney-type-pill ${isSpecial ? 'is-special' : ''}">${escapeHtml(label)}</span>`;
 }
 
+function normalizeGameStatus(raw) {
+  if (raw === null || raw === undefined) return { label: '', cls: '' };
+  const s = String(raw).trim();
+  if (!s) return { label: '', cls: '' };
+  const low = s.toLowerCase();
+  if (/^(normal|open|scheduled|default)$/.test(low) || s === '正常') return { label: '', cls: '' };
+  if (/^(hold|postpone|postponed|delay|delayed|rain)$/.test(low) || /延賽|保留|順延/.test(s)) return { label: '延賽', cls: 'st-postpone' };
+  if (/^(suspend|suspended|stop|stopped|pause|paused)$/.test(low) || /停賽|中斷/.test(s)) return { label: '停賽', cls: 'st-stop' };
+  if (/^(cancel|canceled|cancelled|void)$/.test(low) || /取消/.test(s)) return { label: '已取消', cls: 'st-cancel' };
+  if (/^(finish|finished|done|completed|end|ended)$/.test(low) || /完賽|結束/.test(s)) return { label: '已完賽', cls: 'st-done' };
+  if (/^(live|playing|ingame)$/.test(low) || /進行|開打/.test(s)) return { label: '進行中', cls: 'st-live' };
+  if (/^(closed|expired|locked)$/.test(low) || /截止/.test(s)) return { label: '已截止', cls: 'st-closed' };
+  if (/^(upcoming|pending|not_started)$/.test(low) || /未開賽/.test(s)) return { label: '未開賽', cls: 'st-upcoming' };
+  if (/^\d+$/.test(s)) {
+    const code = Number(s);
+    if (code === 1) return { label: '進行中', cls: 'st-live' };
+    if (code === 2) return { label: '已完賽', cls: 'st-done' };
+    if (code === 3) return { label: '已取消', cls: 'st-cancel' };
+    if (code === 4) return { label: '已截止', cls: 'st-closed' };
+    return { label: '', cls: '' };
+  }
+  return { label: s, cls: 'st-upcoming' };
+}
+
+function getGameStatusBadgeHtml(g) {
+  const candidates = [g?.game_status, g?.match_status, g?.status_text, g?.hold_status, g?.status];
+  for (const c of candidates) {
+    const norm = normalizeGameStatus(c);
+    if (norm.label) return `<span class="game-status-badge ${norm.cls}">${escapeHtml(norm.label)}</span>`;
+  }
+  return '';
+}
+
 function relocateMobileGameStatus() {
   const root = document.getElementById('content');
   if (!root) return;
@@ -438,6 +531,16 @@ function relocateMobileGameStatus() {
 document.addEventListener('DOMContentLoaded', () => {
   loadHeader();
   loadGames();
+  syncCompletedButtonUI();
+  const tabsRoot = document.getElementById('month-tabs');
+  if (tabsRoot) {
+    tabsRoot.addEventListener('click', (e) => {
+      if (!e.target.closest('.month-tab')) return;
+      window.__manualMonthSelected = true;
+      window.showCompletedGames = true;
+      syncCompletedButtonUI();
+    });
+  }
   const mobileRoot = document.getElementById('content');
   if (mobileRoot) {
     new MutationObserver(() => relocateMobileGameStatus()).observe(mobileRoot, { childList: true, subtree: true });
@@ -447,7 +550,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   <div class="main">
     <div id="month-tabs" class="month-tabs"></div>
-    <div id="tournamentFilterArea" style="margin:8px 0 14px;"></div>
+    <div id="tournamentFilterArea" style="margin:8px 0 6px;"></div>
+    <div class="filter-extra-bar">
+      <button type="button" id="toggleCompletedBtn" class="toggle-completed-btn" onclick="toggleCompletedGames()">顯示已完賽（關）</button>
+    </div>
     <div id="desktopContent" class="desktop-signup-view"></div>
     <div id="content" class="record-mobile-cards"></div>
     <div id="mobileView"></div>
@@ -608,7 +714,7 @@ function renderDesktopLeagueBlock(tournamentName, leagueGames) {
 
               return `
                 <tr class="cat-group-row ${catName !== prevCat ? 'cat-group-start' : ''} ${catName !== nextCat ? 'cat-group-end' : ''} ${isPast ? 'expired' : ''}" style="${rowStyle}">
-                  <td><div class="code-cell"><span class="cat-plain">${escapeHtml(catName)}</span><span class="code-text">${escapeHtml(g.game_code || '-')}</span></div></td>
+                  <td><div class="code-cell"><span class="cat-plain">${escapeHtml(catName)}</span><span class="code-text">${escapeHtml(g.game_code || '-')}</span>${getGameStatusBadgeHtml(g)}</div></td>
                   <td><span class="time-chip">🕒 ${escapeHtml(getTime(g) || '-')}</span></td>
                   <td><div class="venue-box"><span class="venue-name">${escapeHtml(g.field || '-')}</span>${renderTournamentTypeBadge(g.tournament_type)}</div></td>
                   <td><div class="match-box"><span class="match-team-away">${escapeHtml(g.away_team || '-')}</span><span class="match-vs">vs</span><span class="match-team-home">${escapeHtml(g.home_team || '-')}</span></div></td>
@@ -642,24 +748,42 @@ function render(){
     root.innerHTML = emptyMsg;
     return;
   }
+
   const filteredGames = [], dateMap = {};
   const today = new Date(); today.setHours(0,0,0,0);
+  const currentMonthNow = today.getMonth() + 1;
+  const isDefaultCurrentMonthMode =
+    !window.__manualMonthSelected && window.currentMonth === null && !window.isFullYear;
+  const showCompleted = isDefaultCurrentMonthMode ? false : Boolean(window.showCompletedGames);
+  let hiddenCompletedCount = 0;
+
   games.forEach(g => {
     if (currentTournament && String(g.tournament || '').trim() !== currentTournament) return;
-    if (Number(g.status || 0) === 3) return;
-    const d = new Date(g.date.replace(/\//g,'-')); d.setHours(0,0,0,0);
-    if (window.currentMonth !== null) { if (d.getMonth() + 1 !== window.currentMonth) return; }
-    else if (!window.isFullYear) {
+    const st = Number(g.status || 0);
+    if (st === 3) return;
+    const d = new Date(String(g.date || '').replace(/\//g,'-')); d.setHours(0,0,0,0);
+
+    if (window.currentMonth !== null) {
+      if (d.getMonth() + 1 !== window.currentMonth) return;
+    } else if (isDefaultCurrentMonthMode) {
+      if (d.getMonth() + 1 !== currentMonthNow) return;
+    } else if (!window.isFullYear) {
       const monday = new Date(today);
       monday.setDate(today.getDate() - (today.getDay() === 0 ? 6 : today.getDay() - 1));
       if (d < monday) return;
     }
+
+    if (!showCompleted && st === 4) { hiddenCompletedCount++; return; }
     filteredGames.push(g);
     (dateMap[g.date] = dateMap[g.date] || []).push(g);
   });
+
   const dates = Object.keys(dateMap);
   if (!dates.length) {
-    const noMatchMsg = `<div class="row-warning">📅 ${window.currentMonth ? `${window.currentMonth}月無賽事` : '目前沒有符合條件的賽事'}</div>`;
+    const hint = hiddenCompletedCount > 0 ? `（另有 ${hiddenCompletedCount} 場已完賽已隱藏，可按「顯示已完賽」）` : '';
+    const noMatchMsg = `<div class="row-warning">📅 ${
+      window.currentMonth ? `${window.currentMonth}月無賽事` : (isDefaultCurrentMonthMode ? `${currentMonthNow}月無未完賽事` : '目前沒有符合條件的賽事')
+    }${hint}</div>`;
     if (desktopRoot) desktopRoot.innerHTML = noMatchMsg;
     root.innerHTML = noMatchMsg;
     return;
@@ -696,7 +820,13 @@ function render(){
 function logout(){ localStorage.clear(); location.replace('login.html'); }
 window.currentMonth = null; window.isFullYear = false;
 initMonthTabsCommon({ games: allGames });
-function setActiveTab(el) { document.querySelectorAll('.month-tab').forEach(t => t.classList.remove('active')); el.classList.add('active'); }
+function setActiveTab(el) {
+  document.querySelectorAll('.month-tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  window.__manualMonthSelected = true;
+  window.showCompletedGames = true;
+  syncCompletedButtonUI();
+}
 function safeMerge(g){
   const hasJudges = g.judges && Object.keys(g.judges).some(k => g.judges[k]);
   const hasRecords = g.records && Object.keys(g.records).some(k => g.records[k]);
