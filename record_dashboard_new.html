@@ -388,26 +388,6 @@
     flex-wrap: nowrap !important;
   }
   .mobile-status-row > * { margin: 0 !important; flex-shrink: 0; }
-
-  .mobile-tourney-type-inline {
-    display: inline-flex;
-    align-items: center;
-    padding: 1px 7px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 800;
-    line-height: 1.35;
-    background: #eff6ff;
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
-    vertical-align: middle;
-    margin: 0 2px;
-  }
-  .mobile-tourney-type-inline.is-special {
-    background: #fef3c7;
-    color: #92400e;
-    border-color: #f59e0b;
-  }
 </style>
 </head>
 
@@ -496,18 +476,6 @@ function renderTournamentTypeBadge(raw) {
   if (!label) return '';
   const isSpecial = /(冠軍|季軍|四強|八強|淘汰|表演|熱身|友誼)/.test(label);
   return `<span class="tourney-type-pill ${isSpecial ? 'is-special' : ''}">${escapeHtml(label)}</span>`;
-}
-
-function getMobileTournamentTypeHtml(list) {
-  const types = Array.from(new Set(
-    (list || [])
-      .map(g => formatTournamentTypeZh(g?.tournament_type))
-      .filter(Boolean)
-  ));
-  if (!types.length) return '';
-  const label = types.join(' / ');
-  const isSpecial = /(冠軍|季軍|四強|八強|淘汰|表演|熱身|友誼)/.test(label);
-  return `<span class="mobile-tourney-type-inline ${isSpecial ? 'is-special' : ''}">${escapeHtml(label)}</span>`;
 }
 
 function normalizeGameStatus(raw) {
@@ -855,18 +823,14 @@ function render(){
     list.forEach(g => (fieldMap[g.field || '未分類場地'] = fieldMap[g.field || '未分類場地'] || []).push(g));
     Object.keys(fieldMap).forEach(field => {
       const gamesInField = fieldMap[field];
-      const typeHtml = getMobileTournamentTypeHtml(gamesInField);
-      const midSep = typeHtml ? `｜${typeHtml}｜` : '｜';
       if (new Set(gamesInField.map(x=>x.category)).size > 1) {
-        root.innerHTML += `<div class="category-title">混合組${midSep}${escapeHtml(field)}</div><div class="card-grid">${sortGamesByCategoryThenTime(gamesInField).filter(g => Number(g.status || 0) !== 3).map(g => renderGameCard(g, { session, type:'record' })).join('')}</div>`;
+        root.innerHTML += `<div class="category-title">${escapeHtml(field)}</div><div class="card-grid">${sortGamesByCategoryThenTime(gamesInField).filter(g => Number(g.status || 0) !== 3).map(g => renderGameCard(g, { session, type:'record' })).join('')}</div>`;
       } else {
         const categoryMap = {};
         gamesInField.forEach(g => (categoryMap[g.category || '未分類'] = categoryMap[g.category || '未分類'] || []).push(g));
         Object.keys(categoryMap).forEach(cat => {
           const catList = sortGamesByCategoryThenTime(categoryMap[cat]).filter(g => Number(g.status || 0) !== 3);
-          const catTypeHtml = getMobileTournamentTypeHtml(catList);
-          const catMidSep = catTypeHtml ? `｜${catTypeHtml}｜` : '｜';
-          root.innerHTML += `<div class="category-title">${escapeHtml(cat)}${catMidSep}${escapeHtml(field)}</div><div class="card-grid">${catList.map(g => renderGameCard(g, { session, type:'record' })).join('')}</div>`;
+          root.innerHTML += `<div class="category-title">${escapeHtml(cat)}</div><div class="card-grid">${catList.map(g => renderGameCard(g, { session, type:'record' })).join('')}</div>`;
         });
       }
     });
