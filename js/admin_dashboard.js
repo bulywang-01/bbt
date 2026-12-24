@@ -28,7 +28,7 @@ function formatTournamentTypeBadge(type, isDark = false){
     knockout:     { label: '淘汰賽', light: 'bg-amber-50 text-amber-700 border-amber-200', dark: 'bg-amber-500/20 text-amber-200' },
     quarterfinal: { label: '八強賽', light: 'bg-orange-50 text-orange-700 border-orange-200', dark: 'bg-orange-500/20 text-orange-200' },
     semifinal:    { label: '四強賽', light: 'bg-rose-50 text-rose-700 border-rose-200', dark: 'bg-rose-500/20 text-rose-200' },
-    final:        { label: '決賽',   light: 'bg-purple-50 text-purple-700 border-purple-200', dark: 'bg-purple-500/30 text-purple-100' },
+    final:        { label: '冠軍賽', light: 'bg-purple-50 text-purple-700 border-purple-200', dark: 'bg-purple-500/30 text-purple-100' },
     third_place:  { label: '季軍賽', light: 'bg-emerald-50 text-emerald-700 border-emerald-200', dark: 'bg-emerald-500/20 text-emerald-200' },
     exhibition:   { label: '表演賽', light: 'bg-pink-50 text-pink-700 border-pink-200', dark: 'bg-pink-500/20 text-pink-200' }
   };
