@@ -1,5 +1,5 @@
 /*********************************************************
- * Admin Dashboard V2
+ * Admin Dashboard
  *
  * 負責：
  * 1. Dashboard 初始化
@@ -41,9 +41,27 @@ function formatTournamentTypeBadge(type, isDark = false){
   };
 
   if (isDark) {
-    return `<span class="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold leading-none ${cfg.dark}">${cfg.label}</span>`;
+    return `<span class="tournament-type-badge inline-block mt-1 px-2 py-0.5 rounded text-[11px] font-bold leading-[1.2] whitespace-nowrap ${cfg.dark}">${cfg.label}</span>`;
   }
-  return `<span class="inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-bold leading-none ${cfg.light}">${cfg.label}</span>`;
+  return `<span class="tournament-type-badge inline-block px-2 py-0.5 rounded border text-[11px] font-bold leading-[1.2] align-middle whitespace-nowrap ${cfg.light}">${cfg.label}</span>`;
+}
+
+/* 班表預覽 / PNG 匯出專用純文字（不加框框，避免 html2canvas 偏移） */
+function formatRosterTypeText(type){
+  const map = {
+    warmup:       '熱身賽',
+    friendly:     '友誼賽',
+    regular:      '例行賽',
+    knockout:     '淘汰賽',
+    quarterfinal: '八強賽',
+    semifinal:    '四強賽',
+    final:        '決賽',
+    third_place:  '季軍賽',
+    exhibition:   '表演賽'
+  };
+
+  const key = String(type || 'regular').toLowerCase().trim();
+  return map[key] || type || '例行賽';
 }
 
 /* 格式化時間 */
@@ -337,29 +355,6 @@ function renderAlerts(data){
     return;
   }
 
-  /*
-  if(recordCount === 0){
-  
-    tag.textContent =
-      '紀錄補齊';
-  
-    text.textContent =
-      '（本週皆已完成派遣）';
-  
-    badge.innerHTML =
-      '<i data-lucide="shield-check" class="w-3.5 h-3.5"></i>正常';
-  
-  }else{
-  
-    tag.textContent =
-      '需補紀錄';
-  
-    badge.innerHTML =
-      '<i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>缺額';
-  
-  }
-  */
-
 }
 
 /*********************************************************
@@ -556,7 +551,7 @@ function renderVacancyTable(games){
 
     tbody.innerHTML = `
       <tr>
-        <td colspan="6"
+        <td colspan="5"
             class="text-center py-10 text-slate-400">
           ✅ 本週無缺額賽事
         </td>
@@ -842,8 +837,6 @@ function renderVacancyCards(games){
         id="game-${g.game_id}"
         class="p-4 border-b border-slate-200">
 
-        <!-- 比賽資訊 -->
-
         <div class="flex items-center gap-2 items-start">
         
           <div>
@@ -885,8 +878,6 @@ function renderVacancyCards(games){
           ${g.home_team || ''}
         
         </div>
-
-        <!-- 缺額 -->
 
         <div class="mt-4">
 
@@ -1224,11 +1215,11 @@ window.addEventListener('resize', () => {
 });
 
 /*********************************************************
- * ?????????
+ * 聚焦網址指定賽事
  *********************************************************/
 function focusGameFromUrl(){
 
-  if(autoAssignOpened){
+  if(window.autoAssignOpened){
     return;
   }
 
@@ -1247,7 +1238,7 @@ function focusGameFromUrl(){
     return;
   }
 
-  autoAssignOpened = true;
+  window.autoAssignOpened = true;
 
   setTimeout(()=>{
 
@@ -1277,7 +1268,7 @@ function focusGameFromUrl(){
 
     }
 
-    if(role){
+    if(role && typeof openAssignJudge === 'function'){
 
       openAssignJudge(
         gameId,
@@ -1782,13 +1773,14 @@ function renderWeeklyDutyBoard(data){
               "
             >
 
-              <td class="py-1.5 px-1 whitespace-nowrap">
+              <td class="py-1.5 px-1 text-center whitespace-nowrap">
                 ${g.time || ''}
               </td>
 
               <td class="
                 py-1.5
                 px-1
+                text-center
                 text-amber-300
                 font-bold
                 whitespace-nowrap
@@ -1895,15 +1887,15 @@ function renderWeeklyDutyBoard(data){
                   "
                 >
 
-                  <th class="w-[70px]">時間</th>
-                  <th class="w-[90px]">場次</th>
-                  <th class="w-[130px]">主審</th>
-                  <th class="w-[130px]">一壘</th>
-                  <th class="w-[130px]">二壘</th>
-                  <th class="w-[130px]">三壘</th>
-                  <th class="w-[150px]">紀錄</th>
-                  <th class="w-[120px]">實習</th>
-                  <th class="w-[120px]">影像</th>
+                  <th class="w-[70px] text-center">時間</th>
+                  <th class="w-[96px] text-center">場次</th>
+                  <th class="w-[130px] text-center">主審</th>
+                  <th class="w-[130px] text-center">一壘</th>
+                  <th class="w-[130px] text-center">二壘</th>
+                  <th class="w-[130px] text-center">三壘</th>
+                  <th class="w-[150px] text-center">紀錄</th>
+                  <th class="w-[120px] text-center">實習</th>
+                  <th class="w-[120px] text-center">影像</th>
 
                 </tr>
 
@@ -2122,7 +2114,6 @@ function buildRosterData(){
   const data =
     window._dashboardData || {};
 
-  // 優先抓完整賽事
   if(
     Array.isArray(data.games) &&
     data.games.length
@@ -2130,7 +2121,6 @@ function buildRosterData(){
     return data.games;
   }
 
-  // 次選抓本週班表資料
   if(
     Array.isArray(data.weeklyGames) &&
     data.weeklyGames.length
@@ -2138,21 +2128,71 @@ function buildRosterData(){
     return data.weeklyGames;
   }
 
-  // 最後才退回缺額賽事
   return data.vacancyGames || [];
 
 }
 
 
-// 產生班表資料 - 預覽
+// 產生班表資料 - 預覽（僅放大 Modal 內檢視，不影響離屏 PNG 匯出與表格對齊）
 function showRosterPreview(){
 
   const html =
     buildRosterHtml(true);
 
-  document.getElementById(
-    'rosterPrintArea'
-  ).innerHTML = html;
+  const area =
+    document.getElementById(
+      'rosterPrintArea'
+    );
+
+  area.innerHTML = html;
+
+  const block =
+    area.querySelector('#rosterExportBlock');
+
+  if(block){
+    block.style.width = '100%';
+    block.style.minWidth = '1120px';
+    block.style.padding = '24px 28px';
+
+    const titleEl = block.querySelector('div[style*="font-size:34px"]');
+    if(titleEl){
+      titleEl.style.fontSize = '42px';
+    }
+
+    block.querySelectorAll('div[style*="font-size:18px"]').forEach(el => {
+      el.style.fontSize = '22px';
+    });
+
+    block.querySelectorAll('div[style*="font-size:22px"]').forEach(el => {
+      el.style.fontSize = '26px';
+    });
+
+    block.querySelectorAll('div[style*="font-size:16px"]').forEach(el => {
+      el.style.fontSize = '20px';
+    });
+
+    block.querySelectorAll('div[style*="font-size:14px"]').forEach(el => {
+      el.style.fontSize = '17px';
+    });
+
+    block.querySelectorAll('table').forEach(tbl => {
+      tbl.style.fontSize = '15px';
+    });
+
+    block.querySelectorAll('th').forEach(th => {
+      th.style.padding = '11px 6px';
+      th.style.fontSize = '15px';
+    });
+
+    block.querySelectorAll('td').forEach(td => {
+      td.style.padding = '11px 6px';
+      td.style.fontSize = '15px';
+    });
+
+    block.querySelectorAll('td div[style*="font-size:12px"]').forEach(el => {
+      el.style.fontSize = '14px';
+    });
+  }
 
   document
     .getElementById(
@@ -2167,7 +2207,7 @@ function buildRosterHtml(isPreview = true){
 
   const games = [...buildRosterData()];
 
-  const tableWidth = '1100px';
+  const tableWidth = '1180px';
 
   if(!games.length){
 
@@ -2191,7 +2231,7 @@ function buildRosterHtml(isPreview = true){
           color:#dc2626;
           font-weight:800;
         ">
-          
+          -
         </span>
       `;
 
@@ -2236,7 +2276,6 @@ function buildRosterHtml(isPreview = true){
     .sort()
     .forEach(tournament => {
   
-      // 組合該聯賽底下的所有場地
       let fieldSections = '';
 
       Object.keys(groups[tournament])
@@ -2260,42 +2299,42 @@ function buildRosterHtml(isPreview = true){
   
                   <tr>
   
-                    <td style="text-align:center;padding:4px;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;white-space:nowrap;">
                       ${game.time || ''}
                     </td>
   
                     <td style="
                       text-align:center;
-                      padding:4px;
+                      padding:9px 6px;
                       font-weight:700;
                       color:#2563eb;
-                      line-height:1.3;
+                      vertical-align:middle;
                     ">
-                      <div>${game.game_code || ''}</div>
-                      <div style="margin-top:2px;">
-                        ${formatTournamentTypeBadge(game.tournament_type, false)}
+                      <div style="line-height:1.35;white-space:nowrap;">${game.game_code || ''}</div>
+                      <div style="line-height:1.35;white-space:nowrap;font-size:12px;font-weight:600;color:#475569;">
+                        ${formatRosterTypeText(game.tournament_type)}
                       </div>
                     </td>
   
-                    <td style="text-align:center;padding:4px;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;white-space:nowrap;">
                       ${game.category || ''}
                     </td>
   
-                    <td style="text-align:center;padding:4px;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;">
                       ${game.away_team || ''}
                       vs
                       ${game.home_team || ''}
                     </td>
   
-                    <td style="text-align:center;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;white-space:nowrap;">
                       ${renderName(getJudgeName(game,'PU'))}
                     </td>
   
-                    <td style="text-align:center;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;white-space:nowrap;">
                       ${renderName(getJudgeName(game,'U1'))}
                     </td>
   
-                    <td style="text-align:center;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;white-space:nowrap;">
                       ${
                         Number(game.umpire_count) >= 4
                           ? renderName(
@@ -2305,7 +2344,7 @@ function buildRosterHtml(isPreview = true){
                       }
                     </td>
   
-                    <td style="text-align:center;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;white-space:nowrap;">
                       ${
                         Number(game.umpire_count) >= 3
                           ? renderName(
@@ -2315,7 +2354,7 @@ function buildRosterHtml(isPreview = true){
                       }
                     </td>
   
-                    <td style="text-align:center;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;white-space:nowrap;">
                       ${
                         renderName(
                           getRecordName(
@@ -2326,7 +2365,7 @@ function buildRosterHtml(isPreview = true){
                       }
                     </td>
   
-                    <td style="text-align:center;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;white-space:nowrap;">
                       ${
                         renderName(
                           getRecordName(
@@ -2337,7 +2376,7 @@ function buildRosterHtml(isPreview = true){
                       }
                     </td>
   
-                    <td style="text-align:center;">
+                    <td style="text-align:center;padding:8px 6px;vertical-align:middle;white-space:nowrap;">
                       ${
                         renderName(
                           getRecordName(
@@ -2358,7 +2397,7 @@ function buildRosterHtml(isPreview = true){
           fieldSections += `
   
             <div style="
-              margin-bottom:16px;
+              margin-bottom:18px;
             ">
   
               <div style="
@@ -2378,7 +2417,7 @@ function buildRosterHtml(isPreview = true){
                   width:100%;
                   border-collapse:collapse;
                   table-layout:fixed;
-                  font-size:14px;
+                  font-size:11px;
                 "
               >
   
@@ -2389,17 +2428,17 @@ function buildRosterHtml(isPreview = true){
                     font-weight:800;
                   ">
   
-                    <th style="width:60px;">時間</th>
-                    <th style="width:80px;">場次</th>
-                    <th style="width:80px;">組別</th>
-                    <th style="width:250px;">對戰</th>
-                    <th style="width:70px;">主審</th>
-                    <th style="width:70px;">一壘</th>
-                    <th style="width:70px;">二壘</th>
-                    <th style="width:70px;">三壘</th>
-                    <th style="width:70px;">紀錄</th>
-                    <th style="width:70px;">實習</th>
-                    <th style="width:70px;">影像</th>
+                    <th style="width:72px;padding:8px 6px;text-align:center;">時間</th>
+                    <th style="width:140px;padding:8px 6px;text-align:center;">場次</th>
+                    <th style="width:96px;padding:8px 6px;text-align:center;">組別</th>
+                    <th style="width:204px;padding:8px 6px;text-align:center;">對戰</th>
+                    <th style="width:86px;padding:8px 6px;text-align:center;">主審</th>
+                    <th style="width:86px;padding:8px 6px;text-align:center;">一壘</th>
+                    <th style="width:86px;padding:8px 6px;text-align:center;">二壘</th>
+                    <th style="width:86px;padding:8px 6px;text-align:center;">三壘</th>
+                    <th style="width:86px;padding:8px 6px;text-align:center;">紀錄</th>
+                    <th style="width:82px;padding:8px 6px;text-align:center;">實習</th>
+                    <th style="width:84px;padding:8px 6px;text-align:center;">影像</th>
   
                   </tr>
   
@@ -2419,7 +2458,6 @@ function buildRosterHtml(isPreview = true){
   
         });
 
-      // 每個聯賽區塊上方顯示聯賽名稱，並在左下方帶出日期
       sections += `
   
         <div style="
@@ -2459,22 +2497,23 @@ function buildRosterHtml(isPreview = true){
 
     <div
       id="rosterExportBlock"
+      class="roster-export-clone"
       style="
         width:${tableWidth};
         background:#fff;
         color:#000;
-        padding:24px;
+        padding:28px;
         margin:0 auto;
+        overflow:visible;
       "
     >
 
-      <!-- 中間 BBT 圖標與文字對齊 -->
       <div
         style="
           display:flex;
           justify-content:center;
           align-items:center;
-          gap:20px;
+          gap:24px;
           margin-bottom:24px;
         "
       >
@@ -2483,8 +2522,9 @@ function buildRosterHtml(isPreview = true){
           src="img/bbtlogo.png"
           alt="BBT"
           style="
-            width:90px;
+            width:96px;
             height:auto;
+            flex-shrink:0;
           "
         >
 
@@ -2540,60 +2580,83 @@ function buildRosterHtml(isPreview = true){
 
 }
 
-// 產出班表資料 - 
+// 產出班表資料 - 匯出圖檔（離屏完整渲染，避免裁切與壓扁）
 async function exportRosterImage(){
 
   const html = buildRosterHtml(false);
-  const target =
-    document.getElementById(
-      'rosterExportBlock'
-    );
+  const host = document.createElement('div');
+  host.style.position = 'fixed';
+  host.style.left = '-99999px';
+  host.style.top = '0';
+  host.style.background = '#ffffff';
+  host.style.zIndex = '-1';
+  host.innerHTML = html;
+  document.body.appendChild(host);
 
+  const target = host.querySelector('#rosterExportBlock');
   if(!target){
+    host.remove();
     return;
   }
 
   showToast('產生圖檔中...');
 
-  const canvas =
-    await html2canvas(
+  try {
+    if (document.fonts && document.fonts.ready) {
+      await document.fonts.ready;
+    }
+
+    const imgs = Array.from(target.querySelectorAll('img'));
+    await Promise.all(imgs.map(img => {
+      if (img.complete) return Promise.resolve();
+      return new Promise(resolve => {
+        img.addEventListener('load', resolve, { once: true });
+        img.addEventListener('error', resolve, { once: true });
+      });
+    }));
+
+    const exportWidth = target.offsetWidth || target.scrollWidth;
+    const exportHeight = target.offsetHeight || target.scrollHeight;
+
+    const canvas = await html2canvas(
       target,
       {
-        scale: 3,
+        scale: 2,
         useCORS: true,
-        backgroundColor: '#ffffff'
+        backgroundColor: '#ffffff',
+        x: 0,
+        y: 0,
+        scrollX: 0,
+        scrollY: 0,
+        width: exportWidth,
+        height: exportHeight,
+        windowWidth: exportWidth,
+        windowHeight: exportHeight
       }
     );
 
-  const link =
-    document.createElement('a');
+    const link = document.createElement('a');
+    const date =
+      buildRosterData()[0]?.date
+        ?.replaceAll('/','-')
+        || 'roster';
 
-  const date =
-    buildRosterData()[0]?.date
-      ?.replaceAll('/','-')
-      || 'roster';
+    link.download = `BBT聯盟裁判／紀錄班表_${date}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
 
-  link.download =
-    `BBT聯盟裁判／紀錄班表_${date}.png`;
-
-  link.href =
-    canvas.toDataURL(
-      'image/png'
-    );
-
-  link.click();
-
-  showToast('班表圖檔已下載');
+    showToast('班表圖檔已下載');
+  } finally {
+    host.remove();
+  }
 
 }
 
-// 產生班表資料 - 列印功能
+// 產出班表資料 - 列印功能
 function printRoster(){
 
-  const content =
-    document.getElementById(
-      'rosterExportBlock'
-    ).innerHTML;
+  const exportEl = document.getElementById('rosterExportBlock');
+  const content = exportEl ? exportEl.innerHTML : buildRosterHtml(false);
 
   const win =
     window.open(
@@ -2602,11 +2665,16 @@ function printRoster(){
     );
 
   win.document.write(`
-    <html>
+    <!DOCTYPE html>
+    <html lang="zh-TW">
       <head>
-        <title>
-          BBT聯盟裁判／紀錄班表
-        </title>
+        <meta charset="UTF-8">
+        <title>BBT聯盟裁判／紀錄班表</title>
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+        <style>
+          body { font-family: 'Noto Sans TC', sans-serif; margin: 0; padding: 16px; }
+          table { border-collapse: collapse; width: 100%; }
+        </style>
       </head>
       <body>
         ${content}
