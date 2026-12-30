@@ -37,6 +37,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadDashboard();
   loadWeeklyReminder();
   loadHomeUserAnalysis();
+  loadPersonalCourseStats_();
   loadHomeCourses();
   loadHomeAnnouncements();
 });
@@ -722,8 +723,10 @@ function loadDashboard() {
       now.setHours(0, 0, 0, 0);
 
       let judgeDone = 0;
+      let judgeCareer = 0;
       let judgeFuture = 0;
       let recordDone = 0;
+      let recordCareer = 0;
       let recordFuture = 0;
 
       const assignedGameSet = new Set();
@@ -740,6 +743,8 @@ function loadDashboard() {
         let hasRecordFuture = false;
         let hasJudgeDone = false;
         let hasRecordDone = false;
+        let hasJudgeCareer = false;
+        let hasRecordCareer = false;
         let isMyGame = false;
 
         Object.values(g.judges || {}).forEach(slot => {
@@ -767,15 +772,23 @@ function loadDashboard() {
           const isRecord = String(item.role || '').toUpperCase().includes('REC');
           isMyGame = true;
           const st = normalizeDutyStatus_(item.status);
-          if ((st === 'completed' || st === 'late') && isThisYear) {
-            if (isRecord) hasRecordDone = true;
-            else hasJudgeDone = true;
+          if (st === 'completed' || st === 'late') {
+            if (isRecord) hasRecordCareer = true;
+            else hasJudgeCareer = true;
+            if (isThisYear) {
+              if (isRecord) hasRecordDone = true;
+              else hasJudgeDone = true;
+            }
           }
         });
 
         if (!isMyGame) return;
         assignedGameSet.add(g.game_id);
 
+        if (hasJudgeCareer || hasRecordCareer) {
+          if (hasJudgeCareer) judgeCareer++;
+          else if (hasRecordCareer) recordCareer++;
+        }
         if (hasJudgeDone || hasRecordDone) {
           if (hasJudgeDone) judgeDone++;
           else if (hasRecordDone) recordDone++;
@@ -822,19 +835,23 @@ function loadDashboard() {
       });
 
       const el1 = document.getElementById('stat-judge');
+      const el1c = document.getElementById('stat-judge-career');
       const el2 = document.getElementById('stat-record');
+      const el2c = document.getElementById('stat-record-career');
       const el3 = document.getElementById('stat-total');
       const sub1 = document.getElementById('stat-judge-sub');
       const sub2 = document.getElementById('stat-record-sub');
       const sub3 = document.getElementById('stat-total-sub');
 
       if (el1) el1.textContent = judgeDone;
+      if (el1c) el1c.textContent = judgeCareer;
       if (el2) el2.textContent = recordDone;
+      if (el2c) el2c.textContent = recordCareer;
       if (el3) el3.textContent = judgeDone + recordDone;
 
-      if (sub1) sub1.textContent = `生 ${judgeDone} 預 ${judgeFuture}`;
-      if (sub2) sub2.textContent = `生 ${recordDone} 預 ${recordFuture}`;
-      if (sub3) sub3.textContent = `生 ${judgeDone + recordDone} 預 ${judgeFuture + recordFuture}`;
+      if (sub1) sub1.textContent = `生 ${judgeCareer} 預 ${judgeFuture}`;
+      if (sub2) sub2.textContent = `生 ${recordCareer} 預 ${recordFuture}`;
+      if (sub3) sub3.textContent = `生 ${judgeCareer + recordCareer} 預 ${judgeFuture + recordFuture}`;
     });
   });
 }
@@ -1246,6 +1263,128 @@ function normalizeDutyStatus_(raw) {
   return s;
 }
 
+
+/*********************************************************
+ * 🎓 個人課程統計模組（同步 course.html 完訓判定，供首頁 KPI 與個人數據分析共用）
+ *********************************************************/
+function cleanCourseDateStr_(raw) {
+  if (!raw) return '';
+  const str = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+  if (str.includes('T')) return str.split('T')[0];
+  const d = new Date(str);
+  if (!isNaN(d.getTime())) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    if (y > 2020) return `${y}-${m}-${day}`;
+  }
+  return str.split(' ')[0] || '';
+}
+
+function isCourseCompleted_(item) {
+  if (!item || item.status === 'cancelled' || item.status === 'waitlist') return false;
+  const rawIn = String(item.checkin_time || item.checkinTime || item.check_in || '').trim();
+  const rawOut = String(item.checkout_time || item.checkoutTime || item.check_out || '').trim();
+  const hasIn = rawIn !== '' && rawIn !== '-' && rawIn !== 'undefined' && rawIn !== 'null';
+  const hasOut = rawOut !== '' && rawOut !== '-' && rawOut !== 'undefined' && rawOut !== 'null';
+  if (hasIn && hasOut) return true;
+
+  const certVerified = String(
+    item.certificate_verified || item.verify_status || item.verification_status || item.completion_status || ''
+  ).trim().toLowerCase();
+  if (
+    certVerified === 'verified' ||
+    certVerified === 'completed' ||
+    certVerified === 'passed' ||
+    certVerified.includes('已完成') ||
+    certVerified.includes('已完訓')
+  ) {
+    return true;
+  }
+
+  const statusText = String(item.status || item.attendance_status || '').trim().toLowerCase();
+  return statusText === 'completed' || statusText === 'done' || statusText.includes('完訓') || statusText.includes('完成');
+}
+
+function renderHomeCourseKpi_(stats) {
+  const s = stats || { course_count_year: 0, course_count_total: 0, training_hours_year: 0, training_hours_total: 0 };
+  const cYearEl = document.getElementById('stat-course');
+  const cYearHrEl = document.getElementById('stat-course-hr');
+  const cCarEl = document.getElementById('stat-course-career');
+  const cCarHrEl = document.getElementById('stat-course-career-hr');
+  if (cYearEl) cYearEl.textContent = s.course_count_year;
+  if (cYearHrEl) cYearHrEl.textContent = `${fmt(s.training_hours_year)} hr`;
+  if (cCarEl) cCarEl.textContent = s.course_count_total;
+  if (cCarHrEl) cCarHrEl.textContent = `${fmt(s.training_hours_total)} hr`;
+}
+
+function loadPersonalCourseStats_(callback) {
+  const userId = String(session?.user_id || session?.id || '').trim();
+  const userName = String(session?.name || '').trim();
+  if (!userId && !userName) {
+    window._courseStats = {
+      course_count_year: 0,
+      course_count_total: 0,
+      training_hours_year: 0,
+      training_hours_total: 0,
+      latest_course: '-'
+    };
+    renderHomeCourseKpi_(window._courseStats);
+    if (typeof callback === 'function') callback(window._courseStats);
+    return;
+  }
+
+  callApi({ action: 'getMyEnrollments', user_id: userId, name: userName }, resReg => {
+    const regs = (resReg && resReg.result === 'ok' && Array.isArray(resReg.data)) ? resReg.data : [];
+    callApi({ action: 'getCourses' }, resCourses => {
+      const courses = resCourses?.courses || resCourses?.data || (Array.isArray(resCourses) ? resCourses : []);
+      const currentYearStr = String(new Date().getFullYear());
+
+      let yearCount = 0;
+      let totalCount = 0;
+      let yearHours = 0;
+      let totalHours = 0;
+      const completedList = [];
+
+      regs.forEach(item => {
+        const cInfo = courses.find(c => String(c.course_id) === String(item.course_id)) || {};
+        const merged = Object.assign({}, item, {
+          course_name: item.course_name || cInfo.course_name || '未命名課程',
+          date: item.date || cInfo.date || '',
+          training_hours: Number(item.training_hours || cInfo.training_hours || 0)
+        });
+        if (!isCourseCompleted_(merged)) return;
+
+        const dStr = cleanCourseDateStr_(merged.date) || cleanCourseDateStr_(merged.created_at);
+        totalCount += 1;
+        totalHours += merged.training_hours;
+        if (dStr && dStr.startsWith(currentYearStr)) {
+          yearCount += 1;
+          yearHours += merged.training_hours;
+        }
+        completedList.push({ name: merged.course_name, date: dStr || '' });
+      });
+
+      completedList.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const latest = completedList.length
+        ? `${completedList[0].name}${completedList[0].date ? ` (${completedList[0].date})` : ''}`
+        : '-';
+
+      window._courseStats = {
+        course_count_year: yearCount,
+        course_count_total: totalCount,
+        training_hours_year: yearHours,
+        training_hours_total: totalHours,
+        latest_course: latest
+      };
+
+      renderHomeCourseKpi_(window._courseStats);
+      if (typeof callback === 'function') callback(window._courseStats);
+    });
+  });
+}
+
 function openUserDetail(userId) {
   const cleanUid = String(userId || session?.user_id || '').trim();
   const cleanName = String(session?.name || '').trim();
@@ -1283,15 +1422,16 @@ function openUserDetail(userId) {
     });
   }
 
-  const courseCountYear = Number(p.course_count_year || 0);
-  const courseCountTotal = Number(p.course_count_total || 0);
+  const cs = window._courseStats || {};
+  const courseCountYear = Number(cs.course_count_year ?? p.course_count_year ?? 0);
+  const courseCountTotal = Number(cs.course_count_total ?? p.course_count_total ?? 0);
   const hoursYear = Number(
-    p.training_hours_year ?? p.course_hours_year ?? p.hours_year ?? 0
+    cs.training_hours_year ?? p.training_hours_year ?? p.course_hours_year ?? p.hours_year ?? 0
   );
   const hoursTotal = Number(
-    p.training_hours_total ?? p.course_hours_total ?? p.hours_total ?? 0
+    cs.training_hours_total ?? p.training_hours_total ?? p.course_hours_total ?? p.hours_total ?? 0
   );
-  const latestCourse = p.latest_course || '-';
+  const latestCourse = (cs.latest_course && cs.latest_course !== '-') ? cs.latest_course : (p.latest_course || '-');
 
   const experienceValue = Number(
     p.score_total ??
