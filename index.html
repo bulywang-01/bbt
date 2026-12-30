@@ -22,9 +22,10 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Noto Sans TC", sans-serif;
       color: #0f172a;
       letter-spacing: 0.2px;
+      overflow-x: hidden;
     }
 
-    .main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+    .main { max-width: 1200px; margin: 0 auto; padding: 20px; width: 100%; }
 
     .panel {
       background: #ffffff;
@@ -35,6 +36,7 @@
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
       transition: all 0.2s ease;
       font-family: inherit;
+      max-width: 100%;
     }
     .panel:hover {
       border-color: #94a3b8;
@@ -76,6 +78,8 @@
       gap: 14px;
       align-items: stretch;
       margin-bottom: 10px;
+      width: 100%;
+      max-width: 100%;
     }
 
     .home-photo-card {
@@ -85,6 +89,7 @@
       overflow: hidden;
       position: relative;
       min-height: 152px;
+      min-width: 0;
       transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .home-photo-card:hover {
@@ -101,33 +106,93 @@
       display: block;
     }
 
-    .stats-grid-4 {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-      align-content: stretch;
-    }
-
-    .stat-card {
+    .kpi-table-wrap {
       background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 9px 12px;
-      text-align: left;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 4px;
-      transition: transform 0.2s, border-color 0.2s;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      overflow: hidden;
       min-width: 0;
+      width: 100%;
+      display: flex;
+      align-items: stretch;
+    }
+    .kpi-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
       font-family: inherit;
     }
-    .stat-card:hover { border-color: #94a3b8; }
-
-    .stat-title { font-size: 11px; font-weight: 700; color: #475569; white-space: nowrap; font-family: inherit; }
-    .stat-val-row { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; flex-wrap: wrap; }
-    .stat-value { font-size: 20px; font-weight: 900; color: #1e3a8a; line-height: 1.1; font-family: inherit; }
-    .stat-sub { font-size: 10px; color: #64748b; font-weight: 700; white-space: nowrap; font-family: inherit; }
+    .kpi-table th,
+    .kpi-table td {
+      padding: 6px 8px;
+      text-align: center;
+      vertical-align: middle;
+      border-bottom: 1px solid #e2e8f0;
+      line-height: 1.15;
+    }
+    .kpi-table th + th,
+    .kpi-table td + td {
+      border-left: 1px solid #e2e8f0;
+    }
+    .kpi-table thead th {
+      background: #f1f5f9;
+      color: #475569;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 6px 8px;
+      letter-spacing: 0.5px;
+    }
+    .kpi-table thead th.col-item {
+      text-align: left;
+      width: 36%;
+    }
+    .kpi-table thead th.col-year {
+      background: #eff6ff;
+      color: #1e3a8a;
+      width: 32%;
+    }
+    .kpi-table thead th.col-career {
+      background: #f8fafc;
+      color: #334155;
+      width: 32%;
+    }
+    .kpi-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .kpi-table tbody td.cell-item {
+      text-align: left;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #1e293b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: #ffffff;
+    }
+    .kpi-table tbody td.cell-year {
+      background: #f8fbff;
+    }
+    .kpi-table tbody td.cell-career {
+      background: #ffffff;
+    }
+    .kpi-num {
+      font-size: 18px;
+      font-weight: 900;
+      color: #1e3a8a;
+      display: block;
+      line-height: 1.1;
+    }
+    .kpi-table tbody td.cell-career .kpi-num {
+      color: #0f172a;
+    }
+    .kpi-sub {
+      display: block;
+      font-size: 10px;
+      font-weight: 700;
+      color: #059669;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
 
     .kpi-progress-track {
       background: #e2e8f0;
@@ -159,6 +224,9 @@
       overflow-x: auto;
       flex-wrap: nowrap;
     }
+    #welcome-alert:empty {
+      display: none;
+    }
     #welcome-alert *, #welcome-alert a, #welcome-alert span {
       display: inline !important;
       white-space: nowrap !important;
@@ -171,15 +239,14 @@
     #home-user-analysis { display: none; }
 
     .welcome-actions-row {
-      display: flex;
-      justify-content: center;
-      align-items: center;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 10px;
-      flex-wrap: wrap;
+      width: 100%;
       margin-top: 4px;
     }
     .pill {
-      padding: 9px 14px;
+      padding: 9px 12px;
       font-size: 12.5px;
       line-height: 1.25;
       font-weight: 800;
@@ -189,12 +256,10 @@
       transition: all 0.2s;
       text-align: center;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       min-width: 0;
       font-family: inherit;
-    }
-    .welcome-actions-row .pill {
-      width: 155px;
-      flex-shrink: 0;
     }
     .pill:hover { background: #e2e8f0; border-color: #94a3b8; transform: translateY(-1px); }
     .pill-orange { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
@@ -349,15 +414,17 @@
 
     .dashboard-mid-grid {
       display: grid;
-      grid-template-columns: 1fr 1.2fr;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       align-items: start;
       gap: 16px;
       margin-bottom: 16px;
+      width: 100%;
     }
     .dashboard-mid-grid .panel {
       margin-bottom: 0;
       display: flex;
       flex-direction: column;
+      min-width: 0;
     }
 
     .home-course-grid {
@@ -401,7 +468,7 @@
 
     .rules-shortcut-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
       margin-bottom: 12px;
       padding-bottom: 12px;
@@ -421,6 +488,7 @@
       text-align: left;
       cursor: pointer;
       font-family: inherit;
+      min-width: 0;
     }
     .rule-card:hover { border-color: #1e3a8a; background: #ffffff; }
     .rule-card.rule-card-judge {
@@ -436,7 +504,7 @@
 
     .download-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 10px;
     }
     .download-card {
@@ -451,6 +519,7 @@
       transition: all 0.2s;
       color: #0f172a;
       font-family: inherit;
+      min-width: 0;
     }
     .download-card:hover {
       background: #ffffff;
@@ -460,7 +529,6 @@
     .download-title { font-size: 14px; font-weight: 800; margin-bottom: 3px; color: #1e293b; font-family: inherit; }
     .download-desc { font-size: 12px; color: #64748b; line-height: 1.4; font-family: inherit; }
 
-    /* 系統資訊中心：桌機滿版等距、手機字體清晰不截斷 */
     .system-center {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -664,6 +732,7 @@
       .dashboard-mid-grid { grid-template-columns: 1fr; }
       .rules-shortcut-grid { grid-template-columns: 1fr; }
       .download-grid { grid-template-columns: repeat(2, 1fr); }
+      .welcome-actions-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
 
     @media (max-width: 768px) {
@@ -685,13 +754,11 @@
       .home-photo-card {
         min-height: 126px;
       }
-      .stats-grid-4 {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 6px;
-      }
-      .stat-card { padding: 7px 8px; }
-      .stat-title { font-size: 10.5px; }
-      .stat-value { font-size: 18px; }
+      .kpi-table th, .kpi-table td { padding: 5px 4px; }
+      .kpi-table thead th { font-size: 10px; }
+      .kpi-table tbody td.cell-item { font-size: 11.5px; }
+      .kpi-num { font-size: 15px; }
+      .kpi-sub { font-size: 9.5px; }
       .download-grid { grid-template-columns: 1fr; }
       .system-center {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -705,9 +772,11 @@
         min-height: 40px;
         white-space: normal;
       }
-      .welcome-actions-row { gap: 6px; }
+      .welcome-actions-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
       .welcome-actions-row .pill {
-        width: calc(50% - 4px);
         padding: 8px 6px;
         font-size: 11.5px;
       }
@@ -1049,27 +1118,39 @@
           />
         </div>
 
-        <div class="stats-grid-4">
-          <div class="stat-card">
-            <div class="stat-title">🧑‍⚖️ 裁判場次</div>
-            <div class="stat-val-row"><span class="stat-value" id="stat-judge">--</span></div>
-            <div class="kpi-progress-track"><div class="kpi-progress-fill-blue" id="fill-judge"></div></div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-title">📝 紀錄場次</div>
-            <div class="stat-val-row"><span class="stat-value" id="stat-record">--</span></div>
-            <div class="kpi-progress-track"><div class="kpi-progress-fill-green" id="fill-record"></div></div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-title">📊 年度總計</div>
-            <div class="stat-val-row"><span class="stat-value" id="stat-total">--</span></div>
-            <div class="kpi-progress-track"><div class="kpi-progress-fill-amber" id="fill-total"></div></div>
-          </div>
-          <div class="stat-card">
-            <div class="stat-title">📈 出勤率</div>
-            <div class="stat-val-row"><span class="stat-value" id="stat-rate">--</span></div>
-            <div class="kpi-progress-track"><div class="kpi-progress-fill-purple" id="fill-rate" style="width: 0%;"></div></div>
-          </div>
+        <div class="kpi-table-wrap">
+          <table class="kpi-table">
+            <thead>
+              <tr>
+                <th class="col-item">項目</th>
+                <th class="col-year">年度</th>
+                <th class="col-career">生涯</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="cell-item">🧑‍⚖️ 裁判</td>
+                <td class="cell-year"><span class="kpi-num" id="stat-judge">--</span></td>
+                <td class="cell-career"><span class="kpi-num" id="stat-judge-career">--</span></td>
+              </tr>
+              <tr>
+                <td class="cell-item">📝 紀錄</td>
+                <td class="cell-year"><span class="kpi-num" id="stat-record">--</span></td>
+                <td class="cell-career"><span class="kpi-num" id="stat-record-career">--</span></td>
+              </tr>
+              <tr>
+                <td class="cell-item">🎓 課程</td>
+                <td class="cell-year">
+                  <span class="kpi-num" id="stat-course">--</span>
+                  <span class="kpi-sub" id="stat-course-hr">-- hr</span>
+                </td>
+                <td class="cell-career">
+                  <span class="kpi-num" id="stat-course-career">--</span>
+                  <span class="kpi-sub" id="stat-course-career-hr">-- hr</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -1077,7 +1158,7 @@
       <div id="home-user-analysis"></div>
 
       <!-- 提示訊息 -->
-      <div id="welcome-alert">🔔 載入本週執法訊息中...</div>
+      <div id="welcome-alert"></div>
 
       <!-- 操作按鈕列 -->
       <div class="welcome-actions-row">
@@ -1560,7 +1641,7 @@
           <li>本週班表整合。</li>
           <li>課程培訓與繳費管理。</li>
         </ul>
-        <div style="margin-top:16px; padding:12px; border-radius:10px; background:#f5f8ff; border:1px solid #dbeafe; color:#1e40af; line-height:1.6;">
+        <div style="margin-top:16px; padding:12px; border-radius:10px; background:#f5f8ff; border:1px solid #dbeafe; color:#1e40af; line-height:1.7;">
           📅 2025 ~ 2026 持續開發中<br>
           感謝阿信聯盟長、又田裁判長及各位前輩們與聯盟管理團隊，提供寶貴建議與實際使用回饋，讓系統持續進化與成長。
         </div>
