@@ -514,7 +514,7 @@ function submitProfileForm(event) {
 }
 
 /*********************************************************
- * ✅ 首頁載入聯盟開課資訊
+ * ✅ 首頁載入聯盟開課資訊（僅顯示報名中，排除已截止）
  *********************************************************/
 function loadHomeCourses() {
   const container = document.getElementById('home-course-container');
@@ -523,7 +523,33 @@ function loadHomeCourses() {
   callApi({ action: 'getCourses' }, res => {
     const courseList = res?.courses || res?.data || (Array.isArray(res) ? res : []);
 
-    if (!res || (res.result !== 'ok' && !Array.isArray(res)) || courseList.length === 0) {
+    const cleanDate = (raw) => {
+      if (!raw) return '';
+      let str = String(raw).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+      if (str.includes('T')) return str.split('T')[0];
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        if (y > 2020) return `${y}-${m}-${day}`;
+      }
+      return str.split(' ')[0] || '';
+    };
+
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    const activeCourses = courseList.filter(c => {
+      const signupEnd = cleanDate(c.signup_end || c.signupEnd || c.end_date);
+      const isExpired = signupEnd && todayStr > signupEnd;
+      const statusText = String(c.course_status_text || c.status || '').trim();
+      const isClosedText = statusText.includes('截止') || statusText.toLowerCase() === 'closed';
+      return !isExpired && !isClosedText;
+    });
+
+    if (!res || (res.result !== 'ok' && !Array.isArray(res)) || activeCourses.length === 0) {
       container.innerHTML = `
         <div style="grid-column: 1 / -1; text-align: center; color: #64748b; font-size: 13px; padding: 8px;">
           目前尚無進行中的聯盟開課資訊，請至 <a href="course.html" style="color: #2563eb; font-weight: 700;">課程專區</a> 查看更多。
@@ -532,37 +558,18 @@ function loadHomeCourses() {
       return;
     }
 
-    const todayStr = new Date().toISOString().split('T')[0];
-    const recentCourses = courseList.slice(0, 2);
+    const recentCourses = activeCourses.slice(0, 2);
 
     container.innerHTML = recentCourses.map(c => {
-      const cleanDate = (raw) => {
-        if (!raw) return '';
-        let str = String(raw).trim();
-        if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-        if (str.includes('T')) return str.split('T')[0];
-        const d = new Date(str);
-        if (!isNaN(d.getTime())) {
-          const y = d.getFullYear();
-          const m = String(d.getMonth() + 1).padStart(2, '0');
-          const day = String(d.getDate()).padStart(2, '0');
-          if (y > 2020) return `${y}-${m}-${day}`;
-        }
-        return str.split(' ')[0] || '';
-      };
-
       const courseDate = cleanDate(c.date || c.time);
-      const signupEnd = cleanDate(c.signup_end);
-      const isExpired = signupEnd && todayStr > signupEnd;
-      const statusText = isExpired ? '已截止' : (c.course_status_text || c.status || '報名中');
-      const statusColor = isExpired ? '#dc2626' : '#166534';
+      const statusText = c.course_status_text || c.status || '報名中';
 
       return `
         <div class="home-course-card" onclick="location.href='course.html'" style="cursor: pointer;">
           <div class="home-course-title">🎓 ${c.course_name || c.title || c.name || '聯盟培訓課程'}</div>
           <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px;">
             <span style="color: #475569; font-weight: 700;">🕒 上課：${courseDate || '另行公佈'}</span>
-            <span style="font-weight: 800; color: ${statusColor};">狀態：${statusText}</span>
+            <span style="font-weight: 800; color: #166534;">狀態：${statusText}</span>
           </div>
         </div>
       `;
