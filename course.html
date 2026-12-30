@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>BBT 聯盟 - 課程大廳與線上報名</title>
-  
+
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Lucide Icons -->
@@ -62,17 +62,32 @@
     </div>
 
     <!-- Filter & Search Bar -->
-    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-      <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" id="typeFilters">
-        <button onclick="setTypeFilter('all')" data-type="all" class="filter-btn active px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white transition whitespace-nowrap">全部課程</button>
-        <button onclick="setTypeFilter('judge')" data-type="judge" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">🧑‍⚖️ 裁判培訓</button>
-        <button onclick="setTypeFilter('record')" data-type="record" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">📝 紀錄培訓</button>
-        <button onclick="setTypeFilter('general')" data-type="general" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">🎓 通識教育</button>
+    <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm space-y-3">
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <!-- 課程類別篩選 -->
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0" id="typeFilters">
+          <button onclick="setTypeFilter('all')" data-type="all" class="filter-btn active px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white transition whitespace-nowrap">全部課程</button>
+          <button onclick="setTypeFilter('judge')" data-type="judge" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">🧑‍⚖️ 裁判培訓</button>
+          <button onclick="setTypeFilter('record')" data-type="record" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">📝 紀錄培訓</button>
+          <button onclick="setTypeFilter('general')" data-type="general" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">🎓 通識教育</button>
+        </div>
+
+        <!-- 關鍵字搜尋 -->
+        <div class="relative w-full sm:w-64">
+          <input id="searchInput" type="text" oninput="renderCourses()" placeholder="搜尋課程名稱、講師、地點..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+        </div>
       </div>
 
-      <div class="relative w-full sm:w-64">
-        <input id="searchInput" type="text" oninput="renderCourses()" placeholder="搜尋課程名稱、講師、地點..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15">
-        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+      <!-- 報名狀態篩選（預設「報名中」，保留全部／已截止切換） -->
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 flex-wrap">
+        <div class="flex items-center gap-2" id="statusFilters">
+          <span class="text-xs font-bold text-slate-400">報名狀態：</span>
+          <button onclick="setStatusFilter('open')" data-status="open" class="status-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-emerald-600 text-white transition whitespace-nowrap">報名中</button>
+          <button onclick="setStatusFilter('all')" data-status="all" class="status-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">全部狀態</button>
+          <button onclick="setStatusFilter('closed')" data-status="closed" class="status-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap">已截止</button>
+        </div>
+        <div id="courseCountHint" class="text-xs font-bold text-slate-400"></div>
       </div>
     </div>
 
@@ -93,10 +108,10 @@
         </h3>
         <button onclick="closeModal('signupModal')" class="text-slate-400 hover:text-white p-1 rounded-lg">✕</button>
       </div>
-      
+
       <form id="signupForm" onsubmit="submitSignup(event)" class="p-5 space-y-4 overflow-y-auto">
         <input type="hidden" id="signupCourseId">
-        
+
         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-1.5">
           <div id="modalCourseName" class="font-black text-slate-900 text-base">-</div>
           <div id="modalCourseMeta" class="text-xs text-slate-600 space-y-1"></div>
@@ -157,7 +172,7 @@
         </h3>
         <button onclick="closeModal('myRecordsModal')" class="text-slate-400 hover:text-white p-1 rounded-lg">✕</button>
       </div>
-      
+
       <div id="myRecordsBody" class="p-5 overflow-y-auto space-y-4 min-h-[250px] bg-slate-50/50">
         <div class="text-center py-8 text-slate-400 font-bold">載入報名紀錄中...</div>
       </div>
@@ -178,10 +193,10 @@
         </h3>
         <button onclick="closeModal('paymentUpdateModal')" class="text-slate-400 hover:text-white p-1 rounded-lg">✕</button>
       </div>
-      
+
       <form id="paymentUpdateForm" onsubmit="submitPaymentUpdate(event)" class="p-5 space-y-4">
         <input type="hidden" id="payUpdateLogId">
-        
+
         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs space-y-1">
           <div class="font-black text-slate-900 text-sm" id="payUpdateCourseName">-</div>
           <div class="text-slate-500">請選擇您的付款方式並填寫相關資訊：</div>
@@ -228,6 +243,7 @@
     let allCourses = [];
     let myRegistrations = [];
     let currentFilter = 'all';
+    let currentStatusFilter = 'open'; // 預設只顯示報名中：'open' | 'all' | 'closed'
     let currentUser = {};
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -281,6 +297,24 @@
       }, 2500);
     }
 
+    function getLocalTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function isCourseExpired(c) {
+      const rawEndDate = c.signup_end || c.signupEnd || c.end_date;
+      const endDate = safeFormatDate(rawEndDate);
+      const todayStr = getLocalTodayStr();
+      const byDate = !!(endDate && todayStr > endDate);
+      const statusText = String(c.course_status_text || c.status || '').trim();
+      const byText = statusText.includes('截止') || statusText.toLowerCase() === 'closed';
+      return byDate || byText;
+    }
+
     function setTypeFilter(type) {
       currentFilter = type;
       document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -288,6 +322,23 @@
           btn.className = 'filter-btn active px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white transition whitespace-nowrap';
         } else {
           btn.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap';
+        }
+      });
+      renderCourses();
+    }
+
+    function setStatusFilter(status) {
+      currentStatusFilter = status;
+      document.querySelectorAll('.status-btn').forEach(btn => {
+        const isActive = btn.dataset.status === status;
+        if (isActive && status === 'open') {
+          btn.className = 'status-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-emerald-600 text-white transition whitespace-nowrap';
+        } else if (isActive && status === 'closed') {
+          btn.className = 'status-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-rose-600 text-white transition whitespace-nowrap';
+        } else if (isActive) {
+          btn.className = 'status-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-slate-900 text-white transition whitespace-nowrap';
+        } else {
+          btn.className = 'status-btn px-3 py-1 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-600 hover:bg-slate-200 transition whitespace-nowrap';
         }
       });
       renderCourses();
@@ -322,16 +373,16 @@
       document.body.appendChild(scriptReg);
     }
 
-function fetchCourses(baseUrl) {
+    function fetchCourses(baseUrl) {
       const cb = 'jsonp_lobby_courses_' + Math.round(100000 * Math.random());
 
       window[cb] = function(res) {
         delete window[cb];
         if (script.parentNode) script.parentNode.removeChild(script);
-        hideLoading(); // 💡 確保無論成功失敗都要關閉載入遮罩
-        
+        hideLoading();
+
         if (res && res.result === 'ok') {
-          allCourses = res.data || [];
+          allCourses = res.data || res.courses || [];
           renderCourses();
         } else {
           showToast(res && res.message ? res.message : '無法取得課程列表', 'error');
@@ -385,9 +436,20 @@ function fetchCourses(baseUrl) {
 
     function renderCourses() {
       const container = document.getElementById('coursesContainer');
+      const hintEl = document.getElementById('courseCountHint');
       const keyword = (document.getElementById('searchInput').value || '').toLowerCase();
 
+      const openCount = allCourses.filter(c => !isCourseExpired(c)).length;
+      const closedCount = allCourses.length - openCount;
+      if (hintEl) {
+        hintEl.textContent = `報名中 ${openCount} 門・已截止 ${closedCount} 門`;
+      }
+
       const filtered = allCourses.filter(c => {
+        const expired = isCourseExpired(c);
+        if (currentStatusFilter === 'open' && expired) return false;
+        if (currentStatusFilter === 'closed' && !expired) return false;
+
         const matchType = currentFilter === 'all' || String(c.course_type).trim() === String(currentFilter).trim();
         const text = [c.course_name, c.instructor, c.location, c.certificate_type].join(' ').toLowerCase();
         const matchKw = !keyword || text.includes(keyword);
@@ -395,11 +457,18 @@ function fetchCourses(baseUrl) {
       });
 
       if (!filtered.length) {
+        const emptyTitle = currentStatusFilter === 'open'
+          ? '目前沒有報名中的課程'
+          : (currentStatusFilter === 'closed' ? '目前沒有已截止的課程' : '目前沒有符合條件的開課資訊');
+        const emptySub = currentStatusFilter === 'open'
+          ? '可切換上方「全部狀態」或「已截止」查看其他課程'
+          : '請嘗試切換分類或清除搜尋關鍵字';
+
         container.innerHTML = `
           <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-2">
             <div class="text-4xl">📭</div>
-            <div class="font-extrabold text-slate-700 text-base">目前沒有符合條件的開課資訊</div>
-            <div class="text-xs text-slate-400">請嘗試切換「全部課程」或清除搜尋關鍵字</div>
+            <div class="font-extrabold text-slate-700 text-base">${emptyTitle}</div>
+            <div class="text-xs text-slate-400">${emptySub}</div>
           </div>`;
         return;
       }
@@ -441,7 +510,7 @@ function fetchCourses(baseUrl) {
       };
       const typeLabel = typeMap[c.course_name] || typeMap[c.course_type] || c.course_type || '一般課程';
       const typeBadgeColor = c.course_type === 'judge' ? 'bg-blue-100 text-blue-700' : (c.course_type === 'record' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700');
-      
+
       let rawCertType = String(c.certificate_type || '').trim();
       let rawLevel = String(c.certificate_level || '').trim();
       let certLevel = '';
@@ -466,10 +535,9 @@ function fetchCourses(baseUrl) {
       const rawEndDate = c.signup_end || c.signupEnd || c.end_date;
       const endDate = safeFormatDate(rawEndDate);
       const shortDeadline = formatShortDeadline(endDate);
-      
-      const todayStr = new Date().toISOString().split('T')[0];
-      const isExpired = endDate && todayStr > endDate;
-      const baseStatusText = isExpired ? '已截止報名' : '報名中';
+
+      const expired = isCourseExpired(c);
+      const baseStatusText = expired ? '已截止報名' : '報名中';
       const statusWithDeadline = shortDeadline ? `${baseStatusText}（${shortDeadline}截止）` : baseStatusText;
 
       const existingReg = myRegistrations.find(r => String(r.course_id) === String(c.course_id) && r.status !== 'cancelled');
@@ -481,7 +549,7 @@ function fetchCourses(baseUrl) {
         } else {
           actionButtonHtml = `<button onclick="openMyRegistrations()" class="w-full py-3 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-sm shadow-sm transition cursor-pointer hover:bg-emerald-200">✅ 您已成功報名（點此查看紀錄）</button>`;
         }
-      } else if (isExpired) {
+      } else if (expired) {
         actionButtonHtml = `<button disabled class="w-full py-3 rounded-xl bg-slate-100 text-slate-400 border border-slate-200 font-extrabold text-sm cursor-not-allowed">報名已截止</button>`;
       } else {
         if (isFull) {
@@ -538,7 +606,7 @@ function fetchCourses(baseUrl) {
               <div class="flex items-center gap-2 pt-1 border-t border-slate-200/60">
                 <span>📌</span>
                 <span class="font-bold">狀態：</span>
-                <span class="${isExpired ? 'text-rose-600 font-black' : 'text-emerald-600 font-bold'}">${statusWithDeadline}</span>
+                <span class="${expired ? 'text-rose-600 font-black' : 'text-emerald-600 font-bold'}">${statusWithDeadline}</span>
               </div>
             </div>
           </div>
@@ -641,10 +709,10 @@ function fetchCourses(baseUrl) {
       document.body.appendChild(script);
     }
 
-function openMyRegistrations() {
+    function openMyRegistrations() {
       document.getElementById('myRecordsModal').classList.remove('hidden');
       const body = document.getElementById('myRecordsBody');
-      
+
       const userId = currentUser.user_id || currentUser.id || '';
       const userName = currentUser.name || '';
       if (!userId && !userName) {
@@ -656,10 +724,8 @@ function openMyRegistrations() {
       const baseUrl = typeof API_BASE !== 'undefined' ? API_BASE : (typeof API_URL !== 'undefined' ? API_URL : '');
       const cb = 'jsonp_my_courses_' + Math.round(100000 * Math.random());
 
-      // 先建立 script 元素，確保閉包內安全存取
       const script = document.createElement('script');
 
-      // 設定 10 秒逾時防護
       const timer = setTimeout(() => {
         if (window[cb]) {
           delete window[cb];
@@ -678,14 +744,13 @@ function openMyRegistrations() {
           renderMyRecords();
           renderCourses();
         } else {
-          // 💡 絕對防呆：若 res 或 res.message 不存在，提供預設文字，絕不出現 undefined
           const errMsg = (res && typeof res.message === 'string') ? res.message : '無法取得報名紀錄（請確認後端是否已部署最新版本）';
           body.innerHTML = `<div class="text-center py-8 text-rose-500 font-bold">${errMsg}</div>`;
         }
       };
 
       script.src = `${baseUrl}?action=getMyEnrollments&user_id=${encodeURIComponent(userId)}&name=${encodeURIComponent(userName)}&callback=${cb}`;
-      
+
       script.onerror = function() {
         clearTimeout(timer);
         delete window[cb];
@@ -708,7 +773,7 @@ function openMyRegistrations() {
         const courseInfo = allCourses.find(c => String(c.course_id) === String(item.course_id)) || {};
         const mergedItem = {
           ...item,
-          course_name: item.course_name || courseInfo.course_name || '', // 👈 補上這行
+          course_name: item.course_name || courseInfo.course_name || '',
           date: item.date || courseInfo.date || '',
           signup_end: item.signup_end || courseInfo.signup_end || courseInfo.signupEnd || '',
           training_hours: item.training_hours || courseInfo.training_hours || 0,
@@ -779,129 +844,125 @@ function openMyRegistrations() {
       body.innerHTML = html;
     }
 
-function renderMyEnrollmentTableRow(item) {
-    const rawCheckin = String(item.checkin_time || item.checkinTime || item.check_in || '').trim();
-    const rawCheckout = String(item.checkout_time || item.checkoutTime || item.check_out || '').trim();
+    function renderMyEnrollmentTableRow(item) {
+      const rawCheckin = String(item.checkin_time || item.checkinTime || item.check_in || '').trim();
+      const rawCheckout = String(item.checkout_time || item.checkoutTime || item.check_out || '').trim();
 
-    const hasCheckin = rawCheckin !== '' && rawCheckin !== '-' && rawCheckin !== 'undefined' && rawCheckin !== 'null';
-    const hasCheckout = rawCheckout !== '' && rawCheckout !== '-' && rawCheckout !== 'undefined' && rawCheckout !== 'null';
+      const hasCheckin = rawCheckin !== '' && rawCheckin !== '-' && rawCheckin !== 'undefined' && rawCheckin !== 'null';
+      const hasCheckout = rawCheckout !== '' && rawCheckout !== '-' && rawCheckout !== 'undefined' && rawCheckout !== 'null';
 
-    const isCancelled = item.status === 'cancelled';
-    const isWaitlist = item.status === 'waitlist';
-    const isPaid = item.payment_status === 'paid';
-    const courseHours = Number(item.training_hours) || 0;
+      const isCancelled = item.status === 'cancelled';
+      const isWaitlist = item.status === 'waitlist';
+      const isPaid = item.payment_status === 'paid';
+      const courseHours = Number(item.training_hours) || 0;
 
-    // 判斷是否已經填寫過後五碼或現場付款
-    const rawAtm = String(item.payment_account || '').trim();
-    const hasAtm = rawAtm && rawAtm !== '未填寫' && rawAtm !== '-';
+      const rawAtm = String(item.payment_account || '').trim();
+      const hasAtm = rawAtm && rawAtm !== '未填寫' && rawAtm !== '-';
 
-    const todayStr = new Date().toISOString().split('T')[0];
-    const signupEndStr = safeFormatDate(item.signup_end);
-    const isExpired = signupEndStr && todayStr > signupEndStr;
+      const todayStr = getLocalTodayStr();
+      const signupEndStr = safeFormatDate(item.signup_end);
+      const isExpired = signupEndStr && todayStr > signupEndStr;
 
-    let attendanceBadge = '';
-    if (isCancelled) {
-      attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-slate-100 text-slate-500">已取消</span>`;
-    } else if (isWaitlist) {
-      attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">候補中</span>`;
-    } else if (hasCheckin && hasCheckout) {
-      attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800">已完訓</span>`;
-    } else if (hasCheckin && !hasCheckout) {
-      attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">未簽退</span>`;
-    } else {
-      attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800">已報名</span>`;
-    }
-
-    const scoreVal = item.score !== undefined && item.score !== '' && item.score !== null ? String(item.score).trim() : '';
-    const scoreNum = scoreVal !== '' && !isNaN(Number(scoreVal)) ? Number(scoreVal) : null;
-    const isFailed = scoreNum !== null && scoreNum < 60;
-    const isVerified = String(item.certificate_verified || '').toLowerCase() === 'verified';
-
-    let rawCertType = String(item.certificate_type || '').trim();
-    let rawLevel = String(item.certificate_level || '').trim();
-    let certLevel = '';
-    if (rawCertType.toLowerCase().includes('general') && rawCertType.toUpperCase().includes('C')) {
-      certLevel = 'C';
-    }
-    if (rawLevel && rawLevel.toLowerCase() !== 'none' && rawLevel.toLowerCase() !== 'null') {
-      certLevel = rawLevel;
-    }
-    const formattedLevel = certLevel ? (certLevel.includes('級') ? certLevel : `${certLevel}級`) : '';
-
-    let certHtml = '';
-    if (formattedLevel) {
-      if (isVerified) {
-        certHtml = `<span class="text-emerald-700 font-bold">📜 裁判${formattedLevel} (已取得)</span>`;
-      } else if (isFailed) {
-        certHtml = `<span class="text-rose-600 font-bold">📜 裁判${formattedLevel} (未過)</span>`;
+      let attendanceBadge = '';
+      if (isCancelled) {
+        attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-slate-100 text-slate-500">已取消</span>`;
+      } else if (isWaitlist) {
+        attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">候補中</span>`;
+      } else if (hasCheckin && hasCheckout) {
+        attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800">已完訓</span>`;
+      } else if (hasCheckin && !hasCheckout) {
+        attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">未簽退</span>`;
       } else {
-        certHtml = `<span class="text-amber-700 font-bold">📜 裁判${formattedLevel} (審核中)</span>`;
+        attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-blue-100 text-blue-800">已報名</span>`;
       }
-    } else {
-      certHtml = `<span class="text-slate-500">一般培訓 (無證照)</span>`;
-    }
 
-    // 💡 繳費狀態文字呈現
-    let payStatusText = '尚未繳費';
-    let payStatusClass = 'text-amber-600';
+      const scoreVal = item.score !== undefined && item.score !== '' && item.score !== null ? String(item.score).trim() : '';
+      const scoreNum = scoreVal !== '' && !isNaN(Number(scoreVal)) ? Number(scoreVal) : null;
+      const isFailed = scoreNum !== null && scoreNum < 60;
+      const isVerified = String(item.certificate_verified || '').toLowerCase() === 'verified';
 
-    if (isPaid) {
-      payStatusText = '已繳費';
-      payStatusClass = 'text-emerald-600';
-    } else if (hasAtm) {
-      payStatusText = '繳費確認中';
-      payStatusClass = 'text-blue-600 font-black';
-    }
+      let rawCertType = String(item.certificate_type || '').trim();
+      let rawLevel = String(item.certificate_level || '').trim();
+      let certLevel = '';
+      if (rawCertType.toLowerCase().includes('general') && rawCertType.toUpperCase().includes('C')) {
+        certLevel = 'C';
+      }
+      if (rawLevel && rawLevel.toLowerCase() !== 'none' && rawLevel.toLowerCase() !== 'null') {
+        certLevel = rawLevel;
+      }
+      const formattedLevel = certLevel ? (certLevel.includes('級') ? certLevel : `${certLevel}級`) : '';
 
-    let actionCellHtml = '<span class="text-slate-400 text-[11px]">-</span>';
-    if (isCancelled) {
-      actionCellHtml = '<span class="text-slate-400 text-[11px]">已取消</span>';
-    } else if (isPaid) {
-      actionCellHtml = '<span class="text-slate-500 text-[11px] font-bold">已繳費(需洽主辦)</span>';
-    } else if (hasAtm) {
-      // 💡 已經填過後五碼或選擇現場付款，鎖定不能再次更新
-      actionCellHtml = `<span class="text-xs font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">🔒 已提交審核</span>`;
-    } else if (isExpired) {
-      actionCellHtml = '<span class="text-rose-500 text-[11px] font-bold">已過截止日</span>';
-    } else {
-      actionCellHtml = `
-        <div class="flex items-center justify-end gap-1.5 flex-wrap">
-          <button onclick="openPaymentUpdateModal('${item.log_id || item.enrollment_id}', '${item.course_name}')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 font-extrabold rounded text-[11px] transition cursor-pointer">繳費資訊更新</button>
-          <button onclick="cancelEnrollment('${item.log_id || item.enrollment_id}', '${item.course_name}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 font-extrabold rounded text-[11px] transition cursor-pointer">取消報名</button>
-        </div>
+      let certHtml = '';
+      if (formattedLevel) {
+        if (isVerified) {
+          certHtml = `<span class="text-emerald-700 font-bold">📜 裁判${formattedLevel} (已取得)</span>`;
+        } else if (isFailed) {
+          certHtml = `<span class="text-rose-600 font-bold">📜 裁判${formattedLevel} (未過)</span>`;
+        } else {
+          certHtml = `<span class="text-amber-700 font-bold">📜 裁判${formattedLevel} (審核中)</span>`;
+        }
+      } else {
+        certHtml = `<span class="text-slate-500">一般培訓 (無證照)</span>`;
+      }
+
+      let payStatusText = '尚未繳費';
+      let payStatusClass = 'text-amber-600';
+
+      if (isPaid) {
+        payStatusText = '已繳費';
+        payStatusClass = 'text-emerald-600';
+      } else if (hasAtm) {
+        payStatusText = '繳費確認中';
+        payStatusClass = 'text-blue-600 font-black';
+      }
+
+      let actionCellHtml = '<span class="text-slate-400 text-[11px]">-</span>';
+      if (isCancelled) {
+        actionCellHtml = '<span class="text-slate-400 text-[11px]">已取消</span>';
+      } else if (isPaid) {
+        actionCellHtml = '<span class="text-slate-500 text-[11px] font-bold">已繳費(需洽主辦)</span>';
+      } else if (hasAtm) {
+        actionCellHtml = `<span class="text-xs font-bold text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">🔒 已提交審核</span>`;
+      } else if (isExpired) {
+        actionCellHtml = '<span class="text-rose-500 text-[11px] font-bold">已過截止日</span>';
+      } else {
+        actionCellHtml = `
+          <div class="flex items-center justify-end gap-1.5 flex-wrap">
+            <button onclick="openPaymentUpdateModal('${item.log_id || item.enrollment_id}', '${item.course_name}')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 font-extrabold rounded text-[11px] transition cursor-pointer">繳費資訊更新</button>
+            <button onclick="cancelEnrollment('${item.log_id || item.enrollment_id}', '${item.course_name}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 font-extrabold rounded text-[11px] transition cursor-pointer">取消報名</button>
+          </div>
+        `;
+      }
+
+      const displayDate = safeFormatDate(item.date) || '未定';
+      const payAccDisplay = rawAtm === '99999' ? ' (現場繳費)' : (hasAtm ? ` (後五碼: ${rawAtm})` : '');
+
+      return `
+        <tr class="hover:bg-slate-50/80 transition">
+          <td class="p-3">
+            <div class="font-extrabold text-slate-900">${item.course_name || '課程場次'}</div>
+            <div class="text-[11px] text-slate-400 font-mono">${displayDate}</div>
+          </td>
+          <td class="p-3 whitespace-nowrap">
+            <div class="space-y-1">
+              <div>${attendanceBadge}</div>
+              <div class="text-[11px] ${payStatusClass} font-bold">${payStatusText}${payAccDisplay}</div>
+            </div>
+          </td>
+          <td class="p-3 whitespace-nowrap">
+            <div class="font-bold text-slate-700">${courseHours} hr</div>
+            <div class="text-[11px] ${isFailed ? 'text-rose-600 font-black' : 'text-blue-600'}">${scoreNum !== null ? scoreNum + ' 分' : '未登錄'}</div>
+          </td>
+          <td class="p-3">
+            <div class="text-[11px]">${certHtml}</div>
+          </td>
+          <td class="p-3 text-right whitespace-nowrap">
+            ${actionCellHtml}
+          </td>
+        </tr>
       `;
     }
 
-    const displayDate = safeFormatDate(item.date) || '未定';
-    const payAccDisplay = rawAtm === '99999' ? ' (現場繳費)' : (hasAtm ? ` (後五碼: ${rawAtm})` : '');
-
-    return `
-      <tr class="hover:bg-slate-50/80 transition">
-        <td class="p-3">
-          <div class="font-extrabold text-slate-900">${item.course_name || '課程場次'}</div>
-          <div class="text-[11px] text-slate-400 font-mono">${displayDate}</div>
-        </td>
-        <td class="p-3 whitespace-nowrap">
-          <div class="space-y-1">
-            <div>${attendanceBadge}</div>
-            <div class="text-[11px] ${payStatusClass} font-bold">${payStatusText}${payAccDisplay}</div>
-          </div>
-        </td>
-        <td class="p-3 whitespace-nowrap">
-          <div class="font-bold text-slate-700">${courseHours} hr</div>
-          <div class="text-[11px] ${isFailed ? 'text-rose-600 font-black' : 'text-blue-600'}">${scoreNum !== null ? scoreNum + ' 分' : '未登錄'}</div>
-        </td>
-        <td class="p-3">
-          <div class="text-[11px]">${certHtml}</div>
-        </td>
-        <td class="p-3 text-right whitespace-nowrap">
-          ${actionCellHtml}
-        </td>
-      </tr>
-    `;
-  }
-
-    
     function openPaymentUpdateModal(logId, courseName) {
       document.getElementById('payUpdateLogId').value = logId;
       document.getElementById('payUpdateCourseName').textContent = `課程：${courseName}`;
