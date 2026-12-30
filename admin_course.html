@@ -419,29 +419,37 @@ button:disabled, .btn-disabled { opacity: 0.5; cursor: not-allowed !important; f
 </div>
 <div id="tabContentCertificates" class="space-y-6 hidden">
 <div id="certActiveSection" class="space-y-6">
-<div class="bg-blue-50 border border-blue-200 px-5 py-3.5 rounded-2xl">
+<div class="bg-blue-50 border border-blue-200 px-5 py-3.5 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+<div>
 <div class="text-xs font-bold text-blue-600">目前檢視中的課程場次</div>
 <div id="activeCertCourseTitleBanner" class="text-lg font-black text-slate-900 mt-0.5">-</div>
+</div>
+<div id="certLicenseModeBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-white text-slate-700 border border-blue-200 self-start sm:self-auto">
+課程證照屬性：判斷中
+</div>
 </div>
 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
 <div>
-<div class="text-xs font-bold text-slate-400">已登錄成績人數</div>
+<div id="certKpiLabel1" class="text-xs font-bold text-slate-400">已登錄成績人數</div>
 <div id="statScoredCount" class="text-2xl font-black text-slate-900 mt-1">0</div>
+<div id="certKpiSub1" class="text-[11px] text-slate-400 mt-0.5">有效報名學員統計</div>
 </div>
 <div class="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center font-bold">📝</div>
 </div>
 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
 <div>
-<div class="text-xs font-bold text-slate-400">證書已發放 / 驗證</div>
+<div id="certKpiLabel2" class="text-xs font-bold text-slate-400">證書已發放 / 驗證</div>
 <div id="statCertVerifiedCount" class="text-2xl font-black text-emerald-600 mt-1">0</div>
+<div id="certKpiSub2" class="text-[11px] text-slate-400 mt-0.5">依課程證照屬性計算</div>
 </div>
 <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">📜</div>
 </div>
 <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
 <div>
-<div class="text-xs font-bold text-slate-400">待發放證書</div>
+<div id="certKpiLabel3" class="text-xs font-bold text-slate-400">待發放證書</div>
 <div id="statCertPendingCount" class="text-2xl font-black text-amber-600 mt-1">0</div>
+<div id="certKpiSub3" class="text-[11px] text-slate-400 mt-0.5">不含未通過／未完成</div>
 </div>
 <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">⏳</div>
 </div>
@@ -1128,6 +1136,7 @@ renderCourseTable();
 syncEnrollmentCourseFilter();
 updateEnrollmentStats();
 renderEnrollmentTable();
+if (selectedCertCourseId) updateCertificateStatsForActiveCourse();
 } else {
 showToast((res ? res.message : '載入課程失敗') + '，請重整頁面', 'error');
 }
@@ -1235,21 +1244,13 @@ ${hasValidCert ? `<div class="text-[10.5px] text-slate-500 mt-0.5 truncate">證�
 <td class="whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold ${statusClass}">${statusText}</span></td>
 <td class="text-right whitespace-nowrap">
 <div class="inline-flex items-center gap-0.5">
-<!-- 繳費 -->
 <button type="button" data-action="payment" data-tip="繳費" aria-label="繳費" onclick="openCourseEnrollments('${c.course_id}')" class="c-icon-btn"><i data-lucide="credit-card" class="w-3.5 h-3.5"></i></button>
-<!-- 簽到 -->
 <button type="button" data-action="attendance" data-tip="簽到" aria-label="簽到" onclick="openCourseAttendance('${c.course_id}')" class="c-icon-btn"><i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i></button>
-<!-- 證書 -->
 <button type="button" data-action="certificate" data-tip="證書" aria-label="證書" onclick="openCourseCertificates('${c.course_id}')" class="c-icon-btn"><i data-lucide="award" class="w-3.5 h-3.5"></i></button>
-<!-- 財務 -->
 <button type="button" data-action="finance" data-tip="財務" aria-label="財務" onclick="openFinanceReportModal('${c.course_id}')" class="c-icon-btn"><i data-lucide="receipt" class="w-3.5 h-3.5"></i></button>
-<!-- 指定 -->
 <button type="button" data-action="assign" data-tip="指定" aria-label="指定" onclick="openAssignStudentsModal('${c.course_id}')" class="c-icon-btn accent-btn"><i data-lucide="user-plus" class="w-3.5 h-3.5"></i></button>
-<!-- 通知 -->
 <button type="button" data-action="mail" data-tip="通知" aria-label="通知" onclick="openEmailReminderModal('${c.course_id}')" class="c-icon-btn"><i data-lucide="mail" class="w-3.5 h-3.5"></i></button>
-<!-- 修改 -->
 <button type="button" data-action="edit" data-tip="修改" aria-label="修改" onclick="openCourseModal('edit', '${c.course_id}')" class="c-icon-btn"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
-<!-- 刪除 -->
 <button type="button" data-action="delete" data-tip="刪除" aria-label="刪除" onclick="deleteCourse('${c.course_id}', '${safeJsName}')" class="c-icon-btn delete-btn"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
 </div>
 </td>
@@ -1384,20 +1385,27 @@ document.getElementById('statCheckoutCount').textContent = checkedOut;
 function isCourseWithLicenseType(courseId) {
 const c = allCourses.find(item => String(item.course_id) === String(courseId));
 const ct = String((c && c.certificate_type) || '').trim().toLowerCase();
-return ct === 'judge' || ct === 'record' || ct === 'general' || ct === '裁判' || ct === '紀錄' || ct === '通識' || ct === '通識教育';
+const cl = String((c && c.certificate_level) || '').trim().toLowerCase();
+const action = String((c && c.certificate_action) || '').trim().toLowerCase();
+const hasExplicitCertType = ['judge', 'record', 'general', '裁判', '紀錄', '通識', '通識教育'].includes(ct);
+if (!hasExplicitCertType) {
+return action === 'auto_upgrade' || (cl !== '' && cl !== 'none' && cl !== 'null');
+}
+return true;
 }
 function normalizeCertStatusValue(rawVal, hasLicense) {
-const val = String(rawVal || '').trim().toLowerCase();
-if (val === 'verified' || val === 'yes' || val === 'true') {
+const raw = String(rawVal || '').trim();
+const val = raw.toLowerCase();
+if (val === 'verified' || val === 'yes' || val === 'true' || raw.includes('核發證書') || raw.includes('已發證')) {
 return hasLicense ? 'verified' : 'completed';
 }
-if (val === 'completed' || val === 'done') {
+if (val === 'completed' || val === 'done' || raw === '已完成課程' || raw === '已完成') {
 return hasLicense ? 'verified' : 'completed';
 }
-if (val === 'incomplete' || val === 'unfinished') {
+if (val === 'incomplete' || val === 'unfinished' || raw.includes('未完成')) {
 return 'incomplete';
 }
-if (val === 'rejected' || val === 'no' || val === 'failed') {
+if (val === 'rejected' || val === 'no' || val === 'failed' || raw.includes('未通過')) {
 return hasLicense ? 'rejected' : 'incomplete';
 }
 return 'pending';
@@ -1406,15 +1414,50 @@ function updateCertificateStatsForActiveCourse() {
 if (!selectedCertCourseId) return;
 const hasLicense = isCourseWithLicenseType(selectedCertCourseId);
 const courseLogs = allEnrollments.filter(i => String(i.course_id) === String(selectedCertCourseId) && i.status !== 'cancelled');
-const scored = courseLogs.filter(i => i.score !== undefined && i.score !== '' && i.score !== null).length;
-const verified = courseLogs.filter(i => {
-const norm = normalizeCertStatusValue(i.certificate_verified, hasLicense);
-return norm === 'verified' || norm === 'completed';
-}).length;
-const pending = courseLogs.length - verified;
+const scored = courseLogs.filter(i => i.score !== undefined && i.score !== '' && i.score !== null && !isNaN(Number(i.score))).length;
+
+let doneCount = 0;
+let pendingCount = 0;
+let excludedCount = 0;
+
+courseLogs.forEach(item => {
+const scoreNum = Number(item.score);
+const hasScore = item.score !== undefined && item.score !== '' && item.score !== null && !isNaN(scoreNum);
+let status = normalizeCertStatusValue(item.certificate_verified, hasLicense);
+if (hasScore && scoreNum < 60 && status === 'pending') {
+status = hasLicense ? 'rejected' : 'incomplete';
+}
+if (hasLicense) {
+if (status === 'verified') doneCount++;
+else if (status === 'pending') pendingCount++;
+else excludedCount++;
+} else {
+if (status === 'completed' || status === 'verified') doneCount++;
+else if (status === 'pending') pendingCount++;
+else excludedCount++;
+}
+});
+
+const modeBadge = document.getElementById('certLicenseModeBadge');
+if (modeBadge) {
+modeBadge.textContent = hasLicense ? '課程證照屬性：有證照課程（核發／驗證制）' : '課程證照屬性：無證照課程（完訓追蹤制）';
+modeBadge.className = hasLicense
+? 'inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 self-start sm:self-auto'
+: 'inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-700 border border-slate-200 self-start sm:self-auto';
+}
+
+const label2 = document.getElementById('certKpiLabel2');
+const label3 = document.getElementById('certKpiLabel3');
+const sub2 = document.getElementById('certKpiSub2');
+const sub3 = document.getElementById('certKpiSub3');
+if (label2) label2.textContent = hasLicense ? '證書已發放 / 驗證' : '已完成課程';
+if (label3) label3.textContent = hasLicense ? '待發放證書' : '待確認完訓';
+if (sub2) sub2.textContent = hasLicense ? '已核發證書學員' : '免發證／完訓學員';
+if (sub3) sub3.textContent = excludedCount > 0 ? `不含未通過／未完成 ${excludedCount} 人` : '不含未通過／未完成';
+
 document.getElementById('statScoredCount').textContent = scored;
-document.getElementById('statCertVerifiedCount').textContent = verified;
-document.getElementById('statCertPendingCount').textContent = pending;
+document.getElementById('statCertVerifiedCount').textContent = doneCount;
+document.getElementById('statCertPendingCount').textContent = pendingCount;
 }
 function renderEnrollmentTable() {
 const tbody = document.getElementById('enrollmentTableBody');
