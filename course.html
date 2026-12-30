@@ -324,6 +324,31 @@
       return byDate || byText;
     }
 
+    function isCourseCompleted(item) {
+      if (!item || item.status === 'cancelled' || item.status === 'waitlist') return false;
+      const rawIn = String(item.checkin_time || item.checkinTime || item.check_in || '').trim();
+      const rawOut = String(item.checkout_time || item.checkoutTime || item.check_out || '').trim();
+      const hasIn = rawIn !== '' && rawIn !== '-' && rawIn !== 'undefined' && rawIn !== 'null';
+      const hasOut = rawOut !== '' && rawOut !== '-' && rawOut !== 'undefined' && rawOut !== 'null';
+      if (hasIn && hasOut) return true;
+
+      const certVerified = String(
+        item.certificate_verified || item.verify_status || item.verification_status || item.completion_status || ''
+      ).trim().toLowerCase();
+      if (
+        certVerified === 'verified' ||
+        certVerified === 'completed' ||
+        certVerified === 'passed' ||
+        certVerified.includes('已完成') ||
+        certVerified.includes('已完訓')
+      ) {
+        return true;
+      }
+
+      const statusText = String(item.status || item.attendance_status || '').trim().toLowerCase();
+      return statusText === 'completed' || statusText === 'done' || statusText.includes('完訓') || statusText.includes('完成');
+    }
+
     function setTypeFilter(type) {
       currentFilter = type;
       document.querySelectorAll('.filter-btn').forEach(btn => {
@@ -816,10 +841,8 @@
         }
         groupedByYear[year].items.push(mergedItem);
 
-        const rawIn = String(mergedItem.checkin_time || mergedItem.checkinTime || '').trim();
-        const rawOut = String(mergedItem.checkout_time || mergedItem.checkoutTime || '').trim();
-        const isDone = (rawIn && rawIn !== '-' && rawIn !== 'null') && (rawOut && rawOut !== '-' && rawOut !== 'null');
-        if (isDone && mergedItem.status !== 'cancelled') {
+        // 僅在已完訓（有簽到與簽退）時加總時數
+        if (isCourseCompleted(mergedItem)) {
           groupedByYear[year].totalEarnedHours += (Number(mergedItem.training_hours) || 0);
         }
       });
@@ -879,6 +902,7 @@
       const isWaitlist = item.status === 'waitlist';
       const isPaid = item.payment_status === 'paid';
       const courseHours = Number(item.training_hours) || 0;
+      const isCompleted = isCourseCompleted(item);
 
       const rawAtm = String(item.payment_account || '').trim();
       const hasAtm = rawAtm && rawAtm !== '未填寫' && rawAtm !== '-';
@@ -892,7 +916,7 @@
         attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-slate-100 text-slate-500">已取消</span>`;
       } else if (isWaitlist) {
         attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">候補中</span>`;
-      } else if (hasCheckin && hasCheckout) {
+      } else if (isCompleted) {
         attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800">已完訓</span>`;
       } else if (hasCheckin && !hasCheckout) {
         attendanceBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-amber-100 text-amber-800">未簽退</span>`;
@@ -902,7 +926,21 @@
 
       const scoreVal = item.score !== undefined && item.score !== '' && item.score !== null ? String(item.score).trim() : '';
       const scoreNum = scoreVal !== '' && !isNaN(Number(scoreVal)) ? Number(scoreVal) : null;
-      const isFailed = scoreNum !== null && scoreNum < 60;
+      const isFailed = isCompleted && scoreNum !== null && scoreNum < 60;
+
+      // 統一以「是否已完訓」為主：未完訓一律顯示「未登錄」，避免出現已報名卻顯示分數的矛盾
+      let scoreText = '未登錄';
+      let scoreClass = 'text-blue-600';
+      if (isCompleted) {
+        if (scoreNum !== null) {
+          scoreText = `${scoreNum} 分`;
+          scoreClass = isFailed ? 'text-rose-600 font-black' : 'text-emerald-600 font-bold';
+        } else {
+          scoreText = '已登錄';
+          scoreClass = 'text-emerald-600 font-bold';
+        }
+      }
+
       const isVerified = String(item.certificate_verified || '').toLowerCase() === 'verified';
 
       let rawCertType = String(item.certificate_type || '').trim();
@@ -975,7 +1013,7 @@
           </td>
           <td class="p-3 whitespace-nowrap">
             <div class="font-bold text-slate-700">${courseHours} hr</div>
-            <div class="text-[11px] ${isFailed ? 'text-rose-600 font-black' : 'text-blue-600'}">${scoreNum !== null ? scoreNum + ' 分' : '未登錄'}</div>
+            <div class="text-[11px] ${scoreClass}">${scoreText}</div>
           </td>
           <td class="p-3">
             <div class="text-[11px]">${certHtml}</div>
