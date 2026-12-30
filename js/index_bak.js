@@ -1,42 +1,520 @@
 /*********************************************************
- * ✅ Index Page（最終完整整合版：Users.level 證照直接對應）
+ * ✅ Index Page（最終完整整合版：含多欄位相容照片同步、個人資料與證照等級自助維護）
+ * 用途：首頁主控制腳本，負責登入驗證、儀表板統計、
+ *       本週班表與提醒、個人數據分析、個人資料與照片維護、
+ *       課程與系統公告顯示／管理。
  *********************************************************/
 
 let session = null;
+let _pendingProfilePhoto = null; // { base64, mimeType, fileName }
 
-/*********************************************************
- * ✅ 主入口
- *********************************************************/
+const DEFAULT_PROFILE_PHOTO_SVG =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140">' +
+      '<rect width="100%" height="100%" fill="#e2e8f0"/>' +
+      '<text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#64748b" font-size="14" font-family="sans-serif">尚未上傳照片</text>' +
+    '</svg>'
+  );
+
 document.addEventListener('DOMContentLoaded', () => {
-
-  // ✅ API 檢查
-  if (typeof API_BASE === 'undefined'){
+  if (typeof API_BASE === 'undefined') {
     alert('系統錯誤：API設定未載入');
     return;
   }
 
-  // ✅ 登入
   session = initAuth();
   if (!session) return;
 
-  // ✅ Header
-  if (window.initHeader){
+  if (window.initHeader) {
     initHeader();
   }
 
-  renderWelcome();  // ✅ Welcome
-  bindButtons();  // ✅ 綁按鈕事件
-  loadDashboard();  // ✅ 載入統計
-  loadWeeklyReminder();  // ✅ 載入本週出勤提醒
-  loadHomeUserAnalysis();  // ✅ 載入個人數據分析
-  loadHomeCourses();  // ✅ 首頁載入聯盟開課資訊
-  loadHomeAnnouncements();  // 載入公告
-
+  renderWelcome();
+  renderHomeProfilePhoto_(extractPhotoFromAny_(session));
+  syncHomeProfileOnLoad_();
+  bindButtons();
+  loadDashboard();
+  loadWeeklyReminder();
+  loadHomeUserAnalysis();
+  loadHomeCourses();
+  loadHomeAnnouncements();
 });
 
+/*********************************************************
+ * 👤 個人資料自助維護模組（支援多欄位相容、照片上傳至 Drive BBT_img、母隊與證照等級修改）
+ *********************************************************/
+function extractPhotoFromAny_(obj) {
+  if (!obj || typeof obj !== 'object') return '';
+  const candidates = [
+    obj.photo_url,
+    obj.photoUrl,
+    obj.photo,
+    obj.avatar_url,
+    obj.avatarUrl,
+    obj.avatar,
+    obj.img_url,
+    obj.imgUrl,
+    obj.image,
+    obj.picture,
+    obj.user?.photo_url,
+    obj.user?.photo,
+    obj.user?.avatar_url,
+    obj.user?.avatar,
+    obj.data?.photo_url,
+    obj.data?.photo,
+    obj.data?.avatar_url,
+    obj.data?.avatar,
+    obj.profile?.photo_url,
+    obj.profile?.photo
+  ];
+  for (const val of candidates) {
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
+function extractUserPayloadFromResponse_(res) {
+  if (!res || typeof res !== 'object') return null;
+  if (res.user && typeof res.user === 'object') return res.user;
+  if (res.profile && typeof res.profile === 'object') return res.profile;
+  if (res.data && typeof res.data === 'object' && !Array.isArray(res.data)) {
+    return res.data.user && typeof res.data.user === 'object' ? res.data.user : res.data;
+  }
+  return res;
+}
+
+function updateStoredSessionKeys_(patchObj) {
+  const possibleKeys = ['session_user', 'user', 'bbt_session', 'auth_user', 'currentUser', 'loginUser'];
+  possibleKeys.forEach(k => {
+    try {
+      const raw = localStorage.getItem(k);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.user && typeof parsed.user === 'object') {
+          Object.assign(parsed.user, patchObj);
+        }
+        Object.assign(parsed, patchObj);
+        localStorage.setItem(k, JSON.stringify(parsed));
+      }
+    } catch (_) {}
+  });
+}
+
+function persistSessionPhotoAndProfile_(userObj) {
+  if (!userObj || !session) return;
+  const latestPhoto = extractPhotoFromAny_(userObj);
+
+  if (userObj.name) session.name = userObj.name;
+  if (userObj.phone !== undefined) session.phone = userObj.phone;
+  if (userObj.level) session.level = userObj.level;
+  if (userObj.email !== undefined) session.email = userObj.email;
+  if (userObj.note !== undefined) session.note = userObj.note;
+  if (userObj.team !== undefined) session.team = userObj.team;
+  if (latestPhoto) {
+    session.photo_url = latestPhoto;
+    session.photo = latestPhoto;
+  }
+
+  const patch = {
+    ...(userObj.name ? { name: userObj.name } : {}),
+    ...(userObj.phone !== undefined ? { phone: userObj.phone } : {}),
+    ...(userObj.level ? { level: userObj.level } : {}),
+    ...(userObj.email !== undefined ? { email: userObj.email } : {}),
+    ...(userObj.note !== undefined ? { note: userObj.note } : {}),
+    ...(userObj.team !== undefined ? { team: userObj.team } : {}),
+    ...(latestPhoto ? { photo_url: latestPhoto, photo: latestPhoto } : {})
+  };
+
+  updateStoredSessionKeys_(patch);
+  renderWelcome();
+  renderHomeProfilePhoto_(latestPhoto || extractPhotoFromAny_(session));
+}
+
+function syncHomeProfileOnLoad_() {
+  if (!session || !session.user_id) return;
+  callApi({
+    action: 'getUserProfile',
+    user_id: session.user_id
+  }, res => {
+    if (!res) return;
+    const u = extractUserPayloadFromResponse_(res);
+    const photo = extractPhotoFromAny_(res) || extractPhotoFromAny_(u);
+    if (u || photo) {
+      persistSessionPhotoAndProfile_(Object.assign({}, u || {}, photo ? { photo_url: photo } : {}));
+    }
+  });
+}
+
+function parseCertLevels_(rawLevel) {
+  const parts = String(rawLevel || 'N,N').split(/[\/／,，]/);
+  const validSet = new Set(['A', 'B', 'C', 'N']);
+  const jRaw = parts[0] ? parts[0].trim().toUpperCase() : 'N';
+  const rRaw = parts[1] ? parts[1].trim().toUpperCase() : 'N';
+  return {
+    judge: validSet.has(jRaw) ? jRaw : 'N',
+    record: validSet.has(rRaw) ? rRaw : 'N'
+  };
+}
+
+function formatRoleDisplayText_(rawRole) {
+  const map = {
+    admin: '管理員',
+    chief_judge: '裁判長',
+    record_chief: '紀錄長',
+    judge: '裁判員',
+    record: '紀錄員'
+  };
+  return String(rawRole || '')
+    .split(',')
+    .map(r => map[r.trim()] || r.trim())
+    .filter(Boolean)
+    .join('、') || '-';
+}
+
+function extractDriveFileId_(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  if (/^[-\w]{20,}$/.test(s)) return s;
+  const idParam = s.match(/[?&]id=([-\w]{20,})/);
+  if (idParam) return idParam[1];
+  const pathMatch = s.match(/\/d\/([-\w]{20,})/);
+  if (pathMatch) return pathMatch[1];
+  const anyId = s.match(/[-\w]{25,}/);
+  return anyId ? anyId[0] : '';
+}
+
+function resolveDrivePhotoUrl_(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return DEFAULT_PROFILE_PHOTO_SVG;
+  if (s.startsWith('data:image/')) return s;
+  const fileId = extractDriveFileId_(s);
+  if (fileId && s.includes('drive.google.com')) {
+    return `https://drive.google.com/thumbnail?id=${fileId}&sz=w400`;
+  }
+  return s;
+}
+
+function renderHomeProfilePhoto_(rawUrl) {
+  const imgEl = document.getElementById('home-user-photo');
+  if (!imgEl) return;
+  const finalSrc = resolveDrivePhotoUrl_(rawUrl);
+  imgEl.onerror = () => {
+    imgEl.onerror = null;
+    imgEl.src = DEFAULT_PROFILE_PHOTO_SVG;
+  };
+  imgEl.src = finalSrc;
+}
+
+function setProfilePhotoPreview_(rawUrl) {
+  const imgEl = document.getElementById('pf-photo-preview');
+  if (!imgEl) return;
+  imgEl.onerror = () => {
+    imgEl.onerror = null;
+    imgEl.src = DEFAULT_PROFILE_PHOTO_SVG;
+  };
+  imgEl.src = resolveDrivePhotoUrl_(rawUrl);
+}
+
+function handleProfilePhotoChange(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) {
+    _pendingProfilePhoto = null;
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = function (e) {
+    const img = new Image();
+    img.onload = function () {
+      const maxSize = 640;
+      let width = img.width;
+      let height = img.height;
+
+      if (width > height && width > maxSize) {
+        height = Math.round((height * maxSize) / width);
+        width = maxSize;
+      } else if (height >= width && height > maxSize) {
+        width = Math.round((width * maxSize) / height);
+        height = maxSize;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const mimeType = 'image/jpeg';
+      const dataUrl = canvas.toDataURL(mimeType, 0.84);
+      const base64 = dataUrl.split(',')[1] || '';
+
+      const baseName = String(file.name || 'user_photo')
+        .replace(/\.[^.]+$/, '')
+        .replace(/[^\w\u4e00-\u9fa5-]/g, '_');
+
+      _pendingProfilePhoto = {
+        base64: base64,
+        mimeType: mimeType,
+        fileName: `user_${session?.user_id || 'member'}_${baseName}.jpg`
+      };
+
+      setProfilePhotoPreview_(dataUrl);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// 開啟個人資料設定彈窗並載入最新資料
+function openProfileModal() {
+  const overlay = document.getElementById('profile-overlay');
+  const loadingEl = document.getElementById('profile-loading');
+  const formEl = document.getElementById('profile-form');
+  const msgEl = document.getElementById('pf-msg');
+
+  if (!overlay || !session) return;
+
+  _pendingProfilePhoto = null;
+  const fileEl = document.getElementById('pf-photo-file');
+  if (fileEl) fileEl.value = '';
+
+  overlay.style.display = 'flex';
+  if (loadingEl) loadingEl.style.display = 'block';
+  if (formEl) formEl.style.display = 'none';
+  if (msgEl) {
+    msgEl.style.display = 'none';
+    msgEl.textContent = '';
+  }
+
+  callApi({
+    action: 'getUserProfile',
+    user_id: session.user_id
+  }, res => {
+    if (loadingEl) loadingEl.style.display = 'none';
+    if (formEl) formEl.style.display = 'block';
+
+    const extracted = extractUserPayloadFromResponse_(res);
+    const u = (res && res.result === 'ok' && extracted) ? extracted : (extracted || session);
+    const activePhoto = extractPhotoFromAny_(res) || extractPhotoFromAny_(u) || extractPhotoFromAny_(session);
+
+    document.getElementById('pf-username-display').textContent = u.username || session.username || session.user_id || '-';
+    document.getElementById('pf-role-display').textContent = formatRoleDisplayText_(u.role || session.role);
+
+    document.getElementById('pf-name').value = u.name || '';
+    document.getElementById('pf-phone').value = u.phone || '';
+    document.getElementById('pf-email').value = u.email || '';
+    document.getElementById('pf-note').value = u.note || '';
+    document.getElementById('pf-team').value = u.team || '';
+    document.getElementById('pf-password').value = '';
+    document.getElementById('pf-password-confirm').value = '';
+
+    const certs = parseCertLevels_(u.level || session.level);
+    document.getElementById('pf-judge-level').value = certs.judge;
+    document.getElementById('pf-record-level').value = certs.record;
+
+    persistSessionPhotoAndProfile_(Object.assign({}, u, activePhoto ? { photo_url: activePhoto } : {}));
+    setProfilePhotoPreview_(activePhoto);
+
+    const teamListEl = document.getElementById('pf-team-options');
+    if (teamListEl && Array.isArray(res?.teams)) {
+      teamListEl.innerHTML = res.teams
+        .filter(Boolean)
+        .map(t => `<option value="${String(t).replace(/"/g, '&quot;')}"></option>`)
+        .join('');
+    }
+  });
+}
+
+// 透過隱藏 iframe + form 提交 POST，避免跨網域 CORS 預檢攔截與 URL 過長
+function postProfileViaHiddenForm_(payload, onDone) {
+  const iframeName = 'pf_post_iframe_' + Date.now();
+  const callbackName = 'pfPostCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+  let settled = false;
+
+  const cleanup = () => {
+    try { delete window[callbackName]; } catch (_) {}
+    const iframe = document.getElementById(iframeName);
+    if (iframe && iframe.parentNode) iframe.parentNode.removeChild(iframe);
+  };
+
+  window[callbackName] = function (data) {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    onDone(data);
+  };
+
+  const iframe = document.createElement('iframe');
+  iframe.id = iframeName;
+  iframe.name = iframeName;
+  iframe.style.display = 'none';
+  document.body.appendChild(iframe);
+
+  const form = document.createElement('form');
+  form.method = 'POST';
+  form.action = API_BASE;
+  form.target = iframeName;
+  form.style.display = 'none';
+
+  const fullData = Object.assign({}, payload, { callback: callbackName });
+  Object.keys(fullData).forEach(key => {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = key;
+    input.value = fullData[key] !== undefined && fullData[key] !== null ? String(fullData[key]) : '';
+    form.appendChild(input);
+  });
+
+  document.body.appendChild(form);
+  form.submit();
+  document.body.removeChild(form);
+
+  setTimeout(() => {
+    if (settled) return;
+    settled = true;
+    cleanup();
+    callApi({
+      action: 'getUserProfile',
+      user_id: payload.user_id
+    }, latest => {
+      const u = extractUserPayloadFromResponse_(latest);
+      const photo = extractPhotoFromAny_(latest) || extractPhotoFromAny_(u);
+      if (u || photo) {
+        onDone({ result: 'ok', user: u, photo_url: photo });
+      } else {
+        onDone({ result: 'error', message: '上傳逾時或網路異常，請重新整理確認' });
+      }
+    });
+  }, 15000);
+}
+
+// 送出個人資料更新（含照片上傳至 Drive BBT_img）
+function submitProfileForm(event) {
+  event.preventDefault();
+  if (!session) return;
+
+  const msgEl = document.getElementById('pf-msg');
+  const saveBtn = document.getElementById('pf-save-btn');
+
+  const showPfMsg = (text, isErr = false) => {
+    if (!msgEl) return;
+    msgEl.style.display = 'block';
+    msgEl.style.color = isErr ? '#dc2626' : '#16a34a';
+    msgEl.textContent = text;
+  };
+
+  const name = document.getElementById('pf-name').value.trim();
+  const phone = document.getElementById('pf-phone').value.trim();
+  const judgeLevel = document.getElementById('pf-judge-level').value || 'N';
+  const recordLevel = document.getElementById('pf-record-level').value || 'N';
+  const combinedLevel = `${judgeLevel},${recordLevel}`;
+  const email = document.getElementById('pf-email').value.trim();
+  const note = document.getElementById('pf-note').value.trim();
+  const team = document.getElementById('pf-team').value.trim();
+  const password = document.getElementById('pf-password').value;
+  const passwordConfirm = document.getElementById('pf-password-confirm').value;
+
+  if (!name) {
+    showPfMsg('⚠️ 中文姓名為必填欄位', true);
+    return;
+  }
+
+  if (password || passwordConfirm) {
+    if (password.length < 4) {
+      showPfMsg('⚠️ 新密碼長度至少需 4 個字元', true);
+      return;
+    }
+    if (password !== passwordConfirm) {
+      showPfMsg('⚠️ 兩次輸入的新密碼不一致', true);
+      return;
+    }
+  }
+
+  saveBtn.disabled = true;
+  saveBtn.textContent = _pendingProfilePhoto ? '照片上傳與儲存中...' : '儲存中...';
+  msgEl.style.display = 'none';
+
+  const payload = {
+    action: 'updateUserProfile',
+    user_id: session.user_id,
+    name: name,
+    phone: phone,
+    level: combinedLevel,
+    email: email,
+    note: note,
+    team: team,
+    password: password
+  };
+
+  if (_pendingProfilePhoto && _pendingProfilePhoto.base64) {
+    payload.photo_base64 = _pendingProfilePhoto.base64;
+    payload.photo_mime = _pendingProfilePhoto.mimeType;
+    payload.photo_name = _pendingProfilePhoto.fileName;
+  }
+
+  const handleSaveResponse = res => {
+    saveBtn.disabled = false;
+    saveBtn.textContent = '💾 儲存個人資料';
+
+    if (!res || res.result !== 'ok') {
+      showPfMsg('❌ 儲存失敗：' + (res?.message || '請稍後再試'), true);
+      return;
+    }
+
+    const updatedPhotoUrl =
+      extractPhotoFromAny_(res) ||
+      extractPhotoFromAny_(session) ||
+      '';
+
+    persistSessionPhotoAndProfile_({
+      name,
+      phone,
+      level: combinedLevel,
+      email,
+      note,
+      team,
+      ...(updatedPhotoUrl ? { photo_url: updatedPhotoUrl } : {})
+    });
+
+    const headerNameEl = document.getElementById('header-username');
+    if (headerNameEl) headerNameEl.textContent = name;
+
+    if (Array.isArray(window._yearData)) {
+      const uid = String(session.user_id || '').trim();
+      const target = window._yearData.find(x => String(x.user_id ?? x.id ?? '').trim() === uid);
+      if (target) {
+        target.name = name;
+        target.level = combinedLevel;
+        if (updatedPhotoUrl) target.photo_url = updatedPhotoUrl;
+      }
+    }
+
+    if (updatedPhotoUrl) {
+      setProfilePhotoPreview_(updatedPhotoUrl);
+    }
+
+    const fileEl = document.getElementById('pf-photo-file');
+    if (fileEl) fileEl.value = '';
+    _pendingProfilePhoto = null;
+
+    document.getElementById('pf-password').value = '';
+    document.getElementById('pf-password-confirm').value = '';
+    showPfMsg('✅ 個人資料與照片已更新完成！', false);
+  };
+
+  if (payload.photo_base64) {
+    postProfileViaHiddenForm_(payload, handleSaveResponse);
+  } else {
+    callApi(payload, handleSaveResponse);
+  }
+}
 
 /*********************************************************
- * ✅ 首頁載入聯盟開課資訊 (精簡為課程名稱、上課日、報名狀態)
+ * ✅ 首頁載入聯盟開課資訊
  *********************************************************/
 function loadHomeCourses() {
   const container = document.getElementById('home-course-container');
@@ -56,7 +534,7 @@ function loadHomeCourses() {
 
     const todayStr = new Date().toISOString().split('T')[0];
     const recentCourses = courseList.slice(0, 2);
-    
+
     container.innerHTML = recentCourses.map(c => {
       const cleanDate = (raw) => {
         if (!raw) return '';
@@ -92,49 +570,44 @@ function loadHomeCourses() {
   });
 }
 
-
 /*********************************************************
  * ✅ Welcome
  *********************************************************/
-function renderWelcome(){
-
+function renderWelcome() {
   const roleMap = {
-    admin:'系統管理員',
-    chief_judge:'裁判長',
-    record_chief:'紀錄長',
-    judge:'裁判員',
-    record:'紀錄員'
+    admin: '系統管理員',
+    chief_judge: '裁判長',
+    record_chief: '紀錄長',
+    judge: '裁判員',
+    record: '紀錄員'
   };
 
   const nameEl1 = document.getElementById('welcome-name-1');
   const nameEl2 = document.getElementById('welcome-name-2');
   const roleEl = document.getElementById('welcome-role');
-
   const displayName = session.name || '使用者';
 
-  if (nameEl1){
+  if (nameEl1) {
     nameEl1.textContent = `${displayName} 您好，歡迎使用出勤管理系統`;
   }
 
-  if (nameEl2){
+  if (nameEl2) {
     nameEl2.textContent = `${displayName} 您好，感謝您協助維護聯盟賽事公平與品質`;
   }
 
-  if (roleEl){
+  if (roleEl) {
     roleEl.textContent = (session.role || '')
       .split(',')
-      .map(r => roleMap[r])
+      .map(r => roleMap[r.trim()])
       .filter(Boolean)
       .join('／') || '裁判員／紀錄員';
   }
 }
 
-
 /*********************************************************
  * ✅ 綁按鈕
  *********************************************************/
-function bindButtons(){
-
+function bindButtons() {
   document.getElementById('open-schedule')?.addEventListener('click', openMySchedule);
   document.getElementById('open-weekly')?.addEventListener('click', openWeeklySchedule);
 
@@ -165,55 +638,51 @@ function bindButtons(){
   document.getElementById('open-user-guide')?.addEventListener('click', () => {
     document.getElementById('user-guide-overlay').style.display = 'flex';
   });
-  
 }
-
 
 /*********************************************************
  * ✅ 首頁歡迎及出勤提示
  *********************************************************/
-function loadWeeklyReminder(){
-
+function loadWeeklyReminder() {
   const el = document.getElementById('welcome-alert');
   if (!el || !session) return;
 
   callApi({
-    action:'getSignableGames',
+    action: 'getSignableGames',
     user_id: session.user_id
   }, res => {
-
     if (!res || res.result !== 'ok') return;
 
     const games = (res.games || []).map(safeMerge);
 
     const now = new Date();
-    now.setHours(0,0,0,0);
+    now.setHours(0, 0, 0, 0);
     const day = now.getDay() === 0 ? 7 : now.getDay();
 
     const monday = new Date(now);
     monday.setDate(now.getDate() - (day - 1));
-    monday.setHours(0,0,0,0);
+    monday.setHours(0, 0, 0, 0);
 
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
-    sunday.setHours(23,59,59,999);
+    sunday.setHours(23, 59, 59, 999);
 
     const weekGames = games.filter(g => {
       const hasWork =
         g.my_position ||
-        Object.values(g.judges||{}).includes(session.name) ||
-        Object.values(g.records||{}).includes(session.name);
-    
+        Object.values(g.judges || {}).includes(session.name) ||
+        Object.values(g.records || {}).includes(session.name);
+
       if (!hasWork) return false;
-    
+
       const d = parseDate(g.date);
       const inWeek = d >= monday && d <= sunday;
       const isFuture = d >= now;
-    
+
       return inWeek && isFuture;
     });
 
-    if (weekGames.length){
+    if (weekGames.length) {
       el.innerHTML = `
         <div class="week-alert" onclick="openMySchedule()">
           <div class="icon">🔔</div>
@@ -226,29 +695,24 @@ function loadWeeklyReminder(){
     } else {
       el.innerHTML = '';
     }
-
   });
 }
-
 
 /*********************************************************
  * ✅ Dashboard 統計數據
  *********************************************************/
-function loadDashboard(){
-  
-  callApi({ action:'getAssignments' }, resAssign => {
-
+function loadDashboard() {
+  callApi({ action: 'getAssignments' }, resAssign => {
     if (!resAssign || resAssign.result !== 'ok') return;
 
     callApi({
-      action:'getSignableGames',
+      action: 'getSignableGames',
       user_id: session.user_id
     }, resSignup => {
-
-      const uid = String(session.user_id);
+      const uid = String(session.user_id || '').trim();
       const year = new Date().getFullYear();
       const now = new Date();
-      now.setHours(0,0,0,0);
+      now.setHours(0, 0, 0, 0);
 
       let judgeDone = 0;
       let judgeFuture = 0;
@@ -257,62 +721,67 @@ function loadDashboard(){
 
       const assignedGameSet = new Set();
       const countedAssignedGame = new Set();
-      
+
       (resAssign.data || []).forEach(g => {
         const d = parseDate(g.date);
         if (!d) return;
-      
+
         const isFuture = d >= now;
         const isThisYear = d.getFullYear() === year;
-      
+
         let hasJudgeFuture = false;
         let hasRecordFuture = false;
         let hasJudgeDone = false;
         let hasRecordDone = false;
         let isMyGame = false;
-      
+
         Object.values(g.judges || {}).forEach(slot => {
           if (!slot) return;
-          const uidMatch = typeof slot === 'object' ? String(slot.user_id) === uid : slot === session.name;
+          const uidMatch = typeof slot === 'object'
+            ? String(slot.user_id || '').trim() === uid
+            : slot === session.name;
           if (!uidMatch) return;
           isMyGame = true;
           if (isFuture && isThisYear) hasJudgeFuture = true;
         });
-      
+
         Object.values(g.records || {}).forEach(slot => {
           if (!slot) return;
-          const uidMatch = typeof slot === 'object' ? String(slot.user_id) === uid : slot === session.name;
+          const uidMatch = typeof slot === 'object'
+            ? String(slot.user_id || '').trim() === uid
+            : slot === session.name;
           if (!uidMatch) return;
           isMyGame = true;
           if (isFuture && isThisYear) hasRecordFuture = true;
         });
-      
+
         (g.list || []).forEach(item => {
-          if (String(item.user_id) !== uid) return;
+          if (String(item.user_id || '').trim() !== uid) return;
           const isRecord = String(item.role || '').toUpperCase().includes('REC');
           isMyGame = true;
-          if ((item.status === 'completed' || item.status === 'late') && isThisYear){
+          const st = normalizeDutyStatus_(item.status);
+          if ((st === 'completed' || st === 'late') && isThisYear) {
             if (isRecord) hasRecordDone = true;
             else hasJudgeDone = true;
           }
         });
-      
+
         if (!isMyGame) return;
         assignedGameSet.add(g.game_id);
-      
-        if (hasJudgeDone || hasRecordDone){
+
+        if (hasJudgeDone || hasRecordDone) {
           if (hasJudgeDone) judgeDone++;
           else if (hasRecordDone) recordDone++;
         }
-      
-        if ((hasJudgeFuture || hasRecordFuture) && !countedAssignedGame.has(g.game_id)){
+
+        if ((hasJudgeFuture || hasRecordFuture) && !countedAssignedGame.has(g.game_id)) {
           countedAssignedGame.add(g.game_id);
           if (hasJudgeFuture) judgeFuture++;
           else if (hasRecordFuture) recordFuture++;
         }
       });
 
-      const games = (resSignup.games || []).map(safeMerge);
+      const games = (resSignup?.games || []).map(safeMerge);
       const uniqueGamesMap = new Map();
       games.forEach(g => {
         if (!uniqueGamesMap.has(g.game_id)) uniqueGamesMap.set(g.game_id, g);
@@ -329,12 +798,13 @@ function loadDashboard(){
         let hasJudge = false;
         let hasRecord = false;
 
-        Object.entries(g.judges || {}).forEach(([role, name]) => {
+        Object.values(g.judges || {}).forEach(name => {
           if (name === session.name) hasJudge = true;
         });
 
-        Object.entries(g.records || {}).forEach(([role, name]) => {
-          if (name === session.name) hasRecord = true;
+        Object.values(g.records || {}).forEach(slot => {
+          const n = safeName(slot);
+          if (n === session.name) hasRecord = true;
         });
 
         if (!hasJudge && !hasRecord) return;
@@ -344,86 +814,72 @@ function loadDashboard(){
         else if (hasRecord) recordFuture++;
       });
 
-      setTimeout(() => {
-        const el1 = document.getElementById('stat-judge');
-        const el2 = document.getElementById('stat-record');
-        const el3 = document.getElementById('stat-total');
-        const sub1 = document.getElementById('stat-judge-sub');
-        const sub2 = document.getElementById('stat-record-sub');
-        const sub3 = document.getElementById('stat-total-sub');
-      
-        if (el1) el1.textContent = judgeDone;
-        if (el2) el2.textContent = recordDone;
-        if (el3) el3.textContent = judgeDone + recordDone;
-      
-        if (sub1) sub1.textContent = `生 ${judgeDone} 預 ${judgeFuture}`;
-        if (sub2) sub2.textContent = `生 ${recordDone} 預 ${recordFuture}`;
-        if (sub3) sub3.textContent = `生 ${judgeDone + recordDone} 預 ${judgeFuture + recordFuture}`;
-      }, 500);
+      const el1 = document.getElementById('stat-judge');
+      const el2 = document.getElementById('stat-record');
+      const el3 = document.getElementById('stat-total');
+      const sub1 = document.getElementById('stat-judge-sub');
+      const sub2 = document.getElementById('stat-record-sub');
+      const sub3 = document.getElementById('stat-total-sub');
 
+      if (el1) el1.textContent = judgeDone;
+      if (el2) el2.textContent = recordDone;
+      if (el3) el3.textContent = judgeDone + recordDone;
+
+      if (sub1) sub1.textContent = `生 ${judgeDone} 預 ${judgeFuture}`;
+      if (sub2) sub2.textContent = `生 ${recordDone} 預 ${recordFuture}`;
+      if (sub3) sub3.textContent = `生 ${judgeDone + recordDone} 預 ${judgeFuture + recordFuture}`;
     });
-
   });
-
 }
-
 
 /*********************************************************
  * ✅ 時間格式與工具
  *********************************************************/
-function parseDate(str){
+function parseDate(str) {
   if (!str) return null;
-  const s = str.replace(/-/g,'/');
+  const s = String(str).replace(/-/g, '/');
   const d = new Date(s);
   return isNaN(d) ? null : d;
 }
 
-function getTime(g){
+function getTime(g) {
   if (!g) return '';
-  if (typeof g.time === 'string'){
+  if (typeof g.time === 'string') {
     if (g.time.includes(':')) return g.time;
   }
-  if (g.time_range){
-    return String(g.time_range).substring(0,5);
+  if (g.time_range) {
+    return String(g.time_range).substring(0, 5);
   }
   return '';
 }
 
-function isPastGame(dateStr){
-  const today = new Date();
-  today.setHours(0,0,0,0);
-  const d = new Date((dateStr||'').replace(/\//g,'-'));
-  d.setHours(0,0,0,0);
-  return d < today;
-}
-
-function formatDateTW(dateStr){
+function formatDateTW(dateStr) {
   if (!dateStr) return '';
-  const d = new Date(dateStr.replace(/\//g,'-'));
+  const d = new Date(String(dateStr).replace(/\//g, '-'));
+  if (isNaN(d.getTime())) return String(dateStr);
   const m = d.getMonth() + 1;
   const day = d.getDate();
-  const w = ['日','一','二','三','四','五','六'][d.getDay()];
+  const w = ['日', '一', '二', '三', '四', '五', '六'][d.getDay()];
   return `${m}/${day}(${w})`;
 }
-
 
 /*********************************************************
  * ✅ 我的班表
  *********************************************************/
-function getMyRoleText(role){
+function getMyRoleText(role) {
   const map = {
-    PU:'主審',
-    U1:'一壘審',
-    U2:'二壘審',
-    U3:'三壘審',
-    REC_MAIN:'紀錄',
-    REC_TRAINEE:'見習',
-    REC_VIDEO:'影像'
+    PU: '主審',
+    U1: '一壘審',
+    U2: '二壘審',
+    U3: '三壘審',
+    REC_MAIN: '紀錄',
+    REC_TRAINEE: '見習',
+    REC_VIDEO: '影像'
   };
   return map[role] || role || '-';
 }
 
-function openMySchedule(){
+function openMySchedule() {
   const overlay = document.getElementById('schedule-overlay');
   const list = document.getElementById('my-schedule-list');
 
@@ -433,11 +889,10 @@ function openMySchedule(){
   renderLoading(list);
 
   callApi({
-    action:'getSignableGames',
+    action: 'getSignableGames',
     user_id: session.user_id
   }, res => {
-
-    if (!res || res.result !== 'ok'){
+    if (!res || res.result !== 'ok') {
       list.innerHTML = '載入失敗';
       return;
     }
@@ -447,20 +902,20 @@ function openMySchedule(){
 
     games.forEach(g => {
       g.my_position = '';
-      if (g.judges){
-        for (const [role,val] of Object.entries(g.judges)){
-          if (isMySlot(val,s)) g.my_position = role;
+      if (g.judges) {
+        for (const [role, val] of Object.entries(g.judges)) {
+          if (isMySlot(val, s)) g.my_position = role;
         }
       }
-      if (g.records){
-        for (const [role,val] of Object.entries(g.records)){
-          if (isMySlot(val,s)) g.my_position = role;
+      if (g.records) {
+        for (const [role, val] of Object.entries(g.records)) {
+          if (isMySlot(val, s)) g.my_position = role;
         }
       }
     });
 
     const today = new Date();
-    today.setHours(0,0,0,0);
+    today.setHours(0, 0, 0, 0);
 
     const myGames = games.filter(g => {
       if (!g.my_position) return false;
@@ -468,26 +923,26 @@ function openMySchedule(){
       return d && d >= today;
     });
 
-    if (!myGames.length){
+    if (!myGames.length) {
       list.innerHTML = `<div class="row-warning">目前沒有未來班表</div>`;
       return;
     }
 
-    myGames.sort((a,b)=>{
+    myGames.sort((a, b) => {
       const da = new Date(`${a.date} ${getTime(a)}`);
       const db = new Date(`${b.date} ${getTime(b)}`);
       return da - db;
     });
 
     const now = new Date();
-    now.setHours(0,0,0,0);
+    now.setHours(0, 0, 0, 0);
     const day = now.getDay() === 0 ? 7 : now.getDay();
     const monday = new Date(now);
     monday.setDate(now.getDate() - (day - 1));
-    monday.setHours(0,0,0,0);
+    monday.setHours(0, 0, 0, 0);
     const sunday = new Date(monday);
-    sunday.setDate(sunday.getDate() + 6);
-    sunday.setHours(23,59,59,999);
+    sunday.setDate(monday.getDate() + 6);
+    sunday.setHours(23, 59, 59, 999);
 
     list.innerHTML = myGames.map(g => {
       const d = parseDate(g.date);
@@ -512,11 +967,10 @@ function openMySchedule(){
   });
 }
 
-
 /*********************************************************
  * ✅ 本週聯盟班表
  *********************************************************/
-function openWeeklySchedule(){
+function openWeeklySchedule() {
   const overlay = document.getElementById('weekly-overlay');
   const content = document.getElementById('weeklyContent');
 
@@ -526,45 +980,44 @@ function openWeeklySchedule(){
   renderLoading(content);
 
   callApi({
-    action:'getSignableGames',
+    action: 'getSignableGames',
     user_id: session.user_id
   }, res => {
-
-    if (!res || res.result !== 'ok'){
+    if (!res || res.result !== 'ok') {
       content.innerHTML = '載入失敗';
       return;
     }
 
     const games = (res.games || []).map(safeMerge);
     const now = new Date();
-    now.setHours(0,0,0,0);
+    now.setHours(0, 0, 0, 0);
     const day = now.getDay() === 0 ? 7 : now.getDay();
     const monday = new Date(now);
     monday.setDate(now.getDate() - (day - 1));
-    monday.setHours(0,0,0,0);
+    monday.setHours(0, 0, 0, 0);
     const sunday = new Date(monday);
-    sunday.setDate(sunday.getDate() + 6);
-    sunday.setHours(23,59,59,999);
-    
+    sunday.setDate(monday.getDate() + 6);
+    sunday.setHours(23, 59, 59, 999);
+
     const weekGames = games.filter(g => {
       if (Number(g.status || 0) === 3) return false;
       const d = parseDate(g.date);
       if (!(d && d >= monday && d <= sunday)) return false;
-      
-      if (typeof WEEKLY_SCHEDULE_CONFIG !== 'undefined' && WEEKLY_SCHEDULE_CONFIG.mode === 'LIMIT'){
+
+      if (typeof WEEKLY_SCHEDULE_CONFIG !== 'undefined' && WEEKLY_SCHEDULE_CONFIG.mode === 'LIMIT') {
         const tournament = String(g.tournament || '').trim();
         if (!WEEKLY_SCHEDULE_CONFIG.tournaments.includes(tournament)) return false;
       }
       return true;
     });
 
-    if (!weekGames.length){
+    if (!weekGames.length) {
       content.innerHTML = '本週沒有賽事';
       return;
     }
 
     const dateGroups = {};
-    weekGames.forEach(g=>{
+    weekGames.forEach(g => {
       if (!dateGroups[g.date]) dateGroups[g.date] = {};
       const field = g.field || '未知場地';
       if (!dateGroups[g.date][field]) dateGroups[g.date][field] = [];
@@ -573,7 +1026,7 @@ function openWeeklySchedule(){
 
     let html = '';
     Object.keys(dateGroups)
-      .sort((a,b)=>new Date(a)-new Date(b))
+      .sort((a, b) => new Date(a) - new Date(b))
       .forEach(date => {
         html += `<div style="font-size:18px; font-weight:800; margin:12px 0 6px; color:#1a237e;">${date}</div>`;
         const fieldGroups = dateGroups[date];
@@ -582,7 +1035,7 @@ function openWeeklySchedule(){
           .sort()
           .forEach(field => {
             const list = fieldGroups[field];
-            list.sort((a,b)=> new Date(a.date + ' ' + a.time) - new Date(b.date + ' ' + b.time));
+            list.sort((a, b) => new Date(a.date + ' ' + a.time) - new Date(b.date + ' ' + b.time));
 
             html += `<div class="league-field-header">📍 ${field}（${list.length}場）</div>`;
             html += renderWeeklyTable(list);
@@ -594,7 +1047,7 @@ function openWeeklySchedule(){
   });
 }
 
-function renderWeeklyTable(list){
+function renderWeeklyTable(list) {
   return list.map(g => {
     const judgeRoles = getJudgeRoles(g);
     const judgeHtml = judgeRoles.length
@@ -625,11 +1078,10 @@ function renderWeeklyTable(list){
   }).join('');
 }
 
-
 /*********************************************************
  * ✅ 安全合併與快取
  *********************************************************/
-function safeMerge(g){
+function safeMerge(g) {
   const hasJudgeData = g.judges && Object.values(g.judges).some(v => !!v);
   const hasRecordData = g.records && Object.values(g.records).some(v => {
     if (!v) return false;
@@ -642,361 +1094,522 @@ function safeMerge(g){
   g.judges = {};
   g.records = {};
 
-  ['PU','U1','U2','U3'].forEach(r=>{
+  ['PU', 'U1', 'U2', 'U3'].forEach(r => {
     g.judges[r] = g.assignment_judges?.[r] || g.signup_judges?.[r] || '';
   });
-  ['REC_MAIN','REC_TRAINEE','REC_VIDEO'].forEach(r=>{
+  ['REC_MAIN', 'REC_TRAINEE', 'REC_VIDEO'].forEach(r => {
     g.records[r] = g.assignment_records?.[r] || g.signup_records?.[r] || '';
   });
 
   return g;
 }
 
-function setGameCache(list){
+function setGameCache(list) {
   __GAME_CACHE = list;
 }
 
-function renderLoading(target){
+function renderLoading(target) {
   target.innerHTML = `<div style="text-align:center; padding:20px; color:#6b7280; font-size:14px;">⏳ 載入中...</div>`;
 }
 
-
 /*********************************************************
- * ✅ 個人數據分析模組（以 Users.level 欄位直接呈現證照：左裁判右紀錄）
+ * ✅ 個人數據分析模組
  *********************************************************/
-function loadHomeUserAnalysis(){
+function createFallbackPersonalStats_(targetUid) {
+  return {
+    user_id: targetUid,
+    name: session?.name || '',
+    level: session?.level || 'N,N',
+    league_level: session?.league_level || 'N',
+    attendance: 0,
+    completed: 0,
+    late: 0,
+    no_show: 0,
+    career_completed: 0,
+    career_late: 0,
+    career_no_show: 0,
+    score_total: 0,
+    final_score: 0,
+    quality: 100,
+    role_count: {},
+    training_hours_year: 0,
+    training_hours_total: 0,
+    course_count_year: 0,
+    course_count_total: 0,
+    latest_course: '-'
+  };
+}
+
+function findPersonalRecord_(sourceList, targetUid, targetName, debugUser) {
+  const cleanUid = String(targetUid || '').trim();
+  const cleanName = String(targetName || '').trim();
+  const arr = Array.isArray(sourceList) ? sourceList : [];
+
+  return (
+    arr.find(x => cleanUid && (String(x.user_id ?? x.id ?? '').trim() === cleanUid)) ||
+    arr.find(x => cleanName && String(x.name || '').trim() === cleanName) ||
+    debugUser ||
+    null
+  );
+}
+
+function loadHomeUserAnalysis() {
+  const targetYear = new Date().getFullYear();
+  const targetUid = String(session?.user_id || '').trim();
+  const targetName = String(session?.name || '').trim();
+
   callApi({
-    action:'getYearlyExperience',
-    year: new Date().getFullYear(),
-    user_id: session.user_id
-  }, res=>{
-    if (!res || res.result !== 'ok') {
-      const rateEl = document.getElementById('stat-rate');
-      if (rateEl) rateEl.textContent = `0%`;
-      return;
+    action: 'getYearlyExperience',
+    year: targetYear,
+    user_id: targetUid
+  }, res => {
+    const raw = res?.data ?? res;
+    const all = Array.isArray(raw)
+      ? raw
+      : (Array.isArray(raw?.all)
+          ? raw.all
+          : [...(raw?.judge || []), ...(raw?.record || [])]);
+
+    let me = findPersonalRecord_(all, targetUid, targetName, res?.debugUser);
+
+    if (!me) {
+      me = createFallbackPersonalStats_(targetUid);
     }
 
-    const rawData = res.data || res;
-    let judgeList = rawData.judge || rawData.judges || (Array.isArray(rawData) ? rawData : []);
-    let recordList = rawData.record || rawData.records || [];
-    
-    if (!Array.isArray(judgeList) && rawData.user_id) judgeList = [rawData];
+    const photoFromStats = extractPhotoFromAny_(me) || extractPhotoFromAny_(res?.debugUser) || extractPhotoFromAny_(session);
+    if (photoFromStats) {
+      persistSessionPhotoAndProfile_({ photo_url: photoFromStats });
+    }
 
-    const all = [...judgeList, ...recordList];
-    const targetUid = String(session.user_id);
-    const me = all.find(x => String(x.user_id) === targetUid || String(x.id) === targetUid) || rawData;
-
-    callApi({action:'getAssignments'}, res2=>{
-      window._yearRaw = {
-        judge: judgeList,
-        record: recordList,
-        allAssignments: res2?.data || res2?.assignments || []
-      };
-      window._yearData = all.length ? all : [me];
-      renderHomeUserAnalysis(me);
-    });
+    window._yearData = all.length ? all : [me];
+    renderHomeUserAnalysis(me);
   });
 }
 
-function renderHomeUserAnalysis(p){
-  const total = Number(p.attendance ?? p.total_games ?? p.games_count ?? 0);
+function renderHomeUserAnalysis(p) {
   const completed = Number(p.completed ?? p.completed_games ?? 0);
-  const rate = total > 0 ? Math.round((completed / total) * 100) : (completed > 0 ? 100 : 0);
+  const late = Number(p.late ?? 0);
+  const no_show = Number(p.no_show ?? 0);
+
+  let total = Number(p.attendance ?? p.total_games ?? 0);
+  if (total === 0) {
+    total = completed + late + no_show;
+  }
+
+  const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
   const rateEl = document.getElementById('stat-rate');
   if (rateEl) rateEl.textContent = `${rate}%`;
 
-  const fillRateEl = document.getElementById('fill-rate'); 
-  if (fillRateEl) fillRateEl.style.width = `${rate}%`;
-  
+  const fillRate = document.getElementById('fill-rate');
+  if (fillRate) fillRate.style.width = `${rate}%`;
+
   const analysisEl = document.getElementById('home-user-analysis');
   if (analysisEl) {
     analysisEl.innerHTML = `
-      <div style="display:flex; flex-direction:column; gap:6px;">
-        <div style="display:flex; justify-content:flex-end;">
-          <button class="pill pill-blue" onclick="openFullAnalysis('${p.user_id || session.user_id}')">查看完整分析 →</button>
-        </div>
+      <div style="display:flex; justify-content:flex-end;">
+        <button
+          class="pill pill-blue"
+          onclick="openFullAnalysis('${p.user_id || session.user_id}')">
+          查看完整分析 →
+        </button>
       </div>
     `;
   }
 }
 
-function openFullAnalysis(userId){
+function openFullAnalysis(userId) {
   openUserDetail(userId);
 }
 
-function openUserDetail(userId){
+function normalizeDutyStatus_(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (['completed', 'done', 'finish', 'finished', 'attended', 'present', '完成', '已完成', '已出席', '出席'].includes(s)) {
+    return 'completed';
+  }
+  if (['late', 'tardy', '遲到'].includes(s)) {
+    return 'late';
+  }
+  if (['no_show', 'noshow', 'absent', '缺席', '未到'].includes(s)) {
+    return 'no_show';
+  }
+  if (['scheduled', 'assigned', 'pending', '已排班', '待執勤'].includes(s)) {
+    return 'scheduled';
+  }
+  return s;
+}
+
+function openUserDetail(userId) {
+  const cleanUid = String(userId || session?.user_id || '').trim();
+  const cleanName = String(session?.name || '').trim();
   const all = window._yearData || [];
-  const targetUid = String(userId || session.user_id);
-  const p = all.find(x => String(x.user_id) === targetUid || String(x.id) === targetUid) || {};
+  const p = findPersonalRecord_(all, cleanUid, cleanName, null) || createFallbackPersonalStats_(cleanUid);
 
   const modal = document.getElementById('userModal');
   if (!modal) return;
+
   modal.style.display = 'flex';
 
-  const total = Number(p.attendance ?? p.total_games ?? 0);
+  const currentYear = new Date().getFullYear();
+  const currentYearStr = String(currentYear);
+
   const completed = Number(p.completed ?? p.completed_games ?? 0);
   const late = Number(p.late ?? 0);
   const no_show = Number(p.no_show ?? 0);
 
-  let career_completed = 0;
-  let career_late = 0;
-  let career_no_show = 0;
+  let total = Number(p.attendance ?? p.total_games ?? 0);
+  if (total === 0) {
+    total = completed + late + no_show;
+  }
+
+  const career_completed = Number(p.career_completed ?? completed);
+  const career_late = Number(p.career_late ?? late);
+  const career_no_show = Number(p.career_no_show ?? no_show);
 
   const roleMap = {};
-  const yearlyMap = {};
-
-  if (window._yearRaw?.allAssignments) {
-    window._yearRaw.allAssignments.forEach(g=>{
-      (g.list || []).forEach(item=>{
-        if (String(item.user_id) !== targetUid) return;
-
-        const year = String(g.date || new Date().getFullYear()).substring(0,4);
-        if (!yearlyMap[year]){
-          yearlyMap[year] = { completed:0, late:0, no_show:0 };
-        }
-        if (item.status === 'completed') yearlyMap[year].completed++;
-        if (item.status === 'late') yearlyMap[year].late++;
-        if (item.status === 'no_show') yearlyMap[year].no_show++;
-
-        if (item.status === 'completed') career_completed++;
-        if (item.status === 'late') career_late++;
-        if (item.status === 'no_show') career_no_show++;
-
-        if (item.status !== 'completed') return;
-
-        const role = mapRole(item.role);
-        roleMap[role] = (roleMap[role] || 0) + 1;
-      });
+  if (p.role_count && typeof p.role_count === 'object') {
+    Object.entries(p.role_count).forEach(([k, v]) => {
+      const count = Number(v || 0);
+      if (count <= 0) return;
+      const mapped = mapRole(k);
+      roleMap[mapped] = (roleMap[mapped] || 0) + count;
     });
   }
 
-  const currentYearStr = String(new Date().getFullYear());
-  const trainingHoursYear = Number(p.training_hours_year ?? p.course_hours_year ?? p.year_hours ?? 0); 
-  const trainingHoursTotal = Number(p.training_hours_total ?? p.course_hours_total ?? p.total_hours ?? 0);
-  
-  // ✅ 證照解析與過濾邏輯
-  const dbLevel = p.level || p.user_level || session.level || 'N,N';
-  let parts = String(dbLevel).split(/[\/／,，]/);
-  let judgeLv = parts[0] ? parts[0].trim().toUpperCase() : 'N';
-  let recordLv = parts[1] ? parts[1].trim().toUpperCase() : 'N';
+  const courseCountYear = Number(p.course_count_year || 0);
+  const courseCountTotal = Number(p.course_count_total || 0);
+  const hoursYear = Number(
+    p.training_hours_year ?? p.course_hours_year ?? p.hours_year ?? 0
+  );
+  const hoursTotal = Number(
+    p.training_hours_total ?? p.course_hours_total ?? p.hours_total ?? 0
+  );
+  const latestCourse = p.latest_course || '-';
 
-  let validCerts = [];
-  if (judgeLv && judgeLv !== 'N' && judgeLv !== '無') {
+  const experienceValue = Number(
+    p.score_total ??
+    p.experience ??
+    (completed * 10 + late * 5)
+  );
+  const finalScore = Number(p.final_score ?? p.score_total ?? 0);
+  const quality = Number(p.quality ?? 100);
+
+  const dbLevel = session.level || p.level || p.user_level || 'N,N';
+  const parts = String(dbLevel).split(/[\/／,，]/);
+  const judgeLv = parts[0] ? parts[0].trim().toUpperCase() : 'N';
+  const recordLv = parts[1] ? parts[1].trim().toUpperCase() : 'N';
+
+  const validCerts = [];
+  if (judgeLv && judgeLv !== 'N' && judgeLv !== 'NONE' && judgeLv !== '無') {
     validCerts.push(`${judgeLv}級裁判`);
   }
-  if (recordLv && recordLv !== 'N' && recordLv !== '無') {
+  if (recordLv && recordLv !== 'N' && recordLv !== 'NONE' && recordLv !== '無') {
     validCerts.push(`${recordLv}級紀錄`);
   }
 
-  // ✅ 如果有證照就組合（改用空白間隔）；若完全沒有則不呈現該 HTML 區塊
   let licenseHtml = '';
-  if (validCerts.length > 0) {
+  if (validCerts.length) {
     licenseHtml = `
       <div style="text-align:right;">
-        <span style="background:#eff6ff; color:#1e40af; border:1px solid #bfdbfe; font-size:11px; font-weight:800; padding:4px 10px; border-radius:6px; display:inline-block;">
+        <span style="
+          background:#eff6ff;
+          color:#1e40af;
+          border:1px solid #bfdbfe;
+          font-size:11px;
+          font-weight:800;
+          padding:5px 10px;
+          border-radius:6px;
+          display:inline-block;
+        ">
           📜 證照資格：${validCerts.join(' ')}
         </span>
       </div>
     `;
   }
 
+  const scoreCardStyle = `
+    background:#f8fafc;
+    border:1px solid #e2e8f0;
+    border-radius:10px;
+    padding:10px 8px;
+    text-align:center;
+  `;
+
   document.getElementById('userContent').innerHTML = `
-    <div style="padding:12px;">
-      <div style="margin-bottom:12px; display:flex; justify-content:space-between; align-items:flex-start;">
+    <div style="padding:12px; display:flex; flex-direction:column; gap:14px;">
+      <div style="
+        display:flex;
+        justify-content:space-between;
+        align-items:flex-start;
+        gap:10px;
+        padding-bottom:10px;
+        border-bottom:1px solid #e2e8f0;
+      ">
         <div>
-          <div style="font-size:22px; font-weight:900; color:#0f172a;">${p.name || session.name}</div>
-          <div style="color:#64748b; font-size:13px; margin-top:2px;">聯盟等級：${renderLevel(p.league_level || session.league_level || 'N')}</div>
+          <div style="font-size:22px; font-weight:900; color:#0f172a; line-height:1.2;">
+            ${p.name || session.name}
+          </div>
+          <div style="color:#64748b; font-size:13px; margin-top:4px; font-weight:600;">
+            聯盟等級：${renderLevel(p.league_level || session.league_level || 'N')}
+          </div>
         </div>
         ${licenseHtml}
       </div>
 
-      <!-- 4 個精緻數據卡片 -->
-      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px;">
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 8px; text-align:center;">
-          <div style="font-size:11px; color:#64748b; font-weight:700;">經驗值</div>
-          <div style="font-size:18px; font-weight:900; color:#1e3a8a; margin-top:2px;">${fmt(p.score_total ?? p.experience ?? 0)}</div>
-        </div>
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 8px; text-align:center;">
-          <div style="font-size:11px; color:#64748b; font-weight:700;">參與度</div>
-          <div style="font-size:18px; font-weight:900; color:#2563eb; margin-top:2px;">${total}</div>
-        </div>
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 8px; text-align:center;">
-          <div style="font-size:11px; color:#64748b; font-weight:700;">出勤品質</div>
-          <div style="font-size:18px; font-weight:900; color:#16a34a; margin-top:2px;">${fmt(p.quality ?? 100)}</div>
-        </div>
-        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 8px; text-align:center;">
-          <div style="font-size:11px; color:#64748b; font-weight:700;">排位分數</div>
-          <div style="font-size:18px; font-weight:900; color:#9333ea; margin-top:2px;">${fmt(p.final_score ?? 0)}</div>
-        </div>
-      </div>
-
-      <hr style="margin:14px 0; border:0; border-top:1px solid #e2e8f0;">
-
-      <!-- 🎓 培訓課程與完訓時數 -->
-      <div>
-        <div style="font-weight:700; margin-bottom:8px; font-size:14px; color:#1e293b;">🎓 培訓課程與完訓時數</div>
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; text-align:center;">
-            <div style="font-size:11px; color:#64748b; font-weight:700;">📅 ${currentYearStr} 年度完訓時數</div>
-            <div style="font-size:20px; font-weight:900; color:#1e3a8a; margin-top:2px;">${trainingHoursYear} <span style="font-size:12px; font-weight:normal;">小時</span></div>
+      <div style="
+        display:grid;
+        grid-template-columns:repeat(3, 1fr);
+        gap:8px;
+      ">
+        <div class="user-kpi" style="${scoreCardStyle}">
+          <div style="font-size:12px; color:#64748b; font-weight:700;">經驗值</div>
+          <div style="font-size:18px; font-weight:900; color:#1e3a8a; margin-top:3px;">
+            ${fmt(experienceValue)}
           </div>
-          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px; text-align:center;">
-            <div style="font-size:11px; color:#64748b; font-weight:700;">📚 生涯累計完訓時數</div>
-            <div style="font-size:20px; font-weight:900; color:#16a34a; margin-top:2px;">${trainingHoursTotal} <span style="font-size:12px; font-weight:normal;">小時</span></div>
+        </div>
+        <div class="user-kpi" style="${scoreCardStyle}">
+          <div style="font-size:12px; color:#64748b; font-weight:700;">出勤品質</div>
+          <div style="font-size:18px; font-weight:900; color:#16a34a; margin-top:3px;">
+            ${fmt(quality)}
+          </div>
+        </div>
+        <div class="user-kpi" style="${scoreCardStyle}">
+          <div style="font-size:12px; color:#64748b; font-weight:700;">排位分數</div>
+          <div style="font-size:18px; font-weight:900; color:#9333ea; margin-top:3px;">
+            ${fmt(finalScore)}
           </div>
         </div>
       </div>
 
-      <hr style="margin:14px 0; border:0; border-top:1px solid #e2e8f0;">
-      <div>
-        <div style="font-weight:700; margin-bottom:6px; font-size:14px; color:#1e293b;">📊 出勤概況</div>
-        <table class="table-compact">
-          <tr><th>年度</th><th>完成</th><th>遲到</th><th>缺席</th></tr>
-          ${Object.keys(yearlyMap).length > 0 ? Object.keys(yearlyMap).sort((a,b)=>b-a).map(year => `
+      <div style="
+        background:#f8fafc;
+        border:1px solid #e2e8f0;
+        border-radius:10px;
+        padding:12px;
+        display:flex;
+        flex-direction:column;
+        gap:12px;
+      ">
+        <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          gap:8px;
+        ">
+          <div style="font-weight:800; font-size:14px; color:#1e293b;">
+            ⚾ 賽事出勤總覽
+          </div>
+          <div style="
+            background:#eff6ff;
+            color:#1d4ed8;
+            border:1px solid #bfdbfe;
+            border-radius:999px;
+            padding:3px 10px;
+            font-size:12px;
+            font-weight:800;
+          ">
+            參與度：${fmt(total)} 場
+          </div>
+        </div>
+
+        <div style="
+          background:#ffffff;
+          border:1px solid #e2e8f0;
+          border-radius:8px;
+          padding:6px 8px;
+        ">
+          <table class="table-compact" style="width:100%; margin:0;">
             <tr>
-              <td>${year}</td>
-              <td>${yearlyMap[year].completed}</td>
-              <td>${yearlyMap[year].late}</td>
-              <td>${yearlyMap[year].no_show}</td>
+              <th>年度</th>
+              <th>完成</th>
+              <th>遲到</th>
+              <th>缺席</th>
             </tr>
-          `).join('') : `
             <tr>
               <td>${currentYearStr}</td>
               <td>${completed}</td>
               <td>${late}</td>
               <td>${no_show}</td>
             </tr>
-          `}
-          <tr style="font-weight:700;">
-            <td>生涯</td>
-            <td>${career_completed || completed}</td>
-            <td>${career_late || late}</td>
-            <td>${career_no_show || no_show}</td>
-          </tr>
-        </table>
+            <tr style="font-weight:700;">
+              <td>生涯</td>
+              <td>${career_completed}</td>
+              <td>${career_late}</td>
+              <td>${career_no_show}</td>
+            </tr>
+          </table>
+        </div>
+
+        <div style="
+          display:flex;
+          align-items:center;
+          gap:18px;
+          flex-wrap:wrap;
+          justify-content:center;
+          background:#ffffff;
+          border:1px solid #e2e8f0;
+          border-radius:8px;
+          padding:12px;
+        ">
+          <canvas id="roleChart" width="170" height="170"></canvas>
+          <div
+            id="roleChartLegend"
+            style="
+              display:flex;
+              flex-direction:column;
+              gap:6px;
+              font-size:12px;
+              flex:1;
+              min-width:140px;
+            "
+          ></div>
+        </div>
       </div>
 
-      <hr style="margin:14px 0; border:0; border-top:1px solid #e2e8f0;">
-      <div>
-        <div style="font-weight:700; margin-bottom:8px; font-size:14px; color:#1e293b;">📊 角色執勤分布</div>
-        <div style="display: flex; align-items: center; gap: 20px; flex-wrap: wrap; justify-content: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px;">
-          <canvas id="roleChart" width="180" height="180" style="flex-shrink:0;"></canvas>
-          <div id="roleChartLegend" style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; flex: 1; min-width: 140px;"></div>
+      <div style="
+        background:#f8fafc;
+        border:1px solid #e2e8f0;
+        border-radius:10px;
+        padding:12px;
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+      ">
+        <div style="font-weight:800; font-size:14px; color:#1e293b;">
+          📚 課程培訓統計
+        </div>
+        <div style="
+          display:grid;
+          grid-template-columns:1fr 1fr;
+          gap:10px;
+        ">
+          ${cardMini('年度課程', `${courseCountYear} 門`, `時數：${fmt(hoursYear)} 小時`)}
+          ${cardMini('生涯課程', `${courseCountTotal} 門`, `時數：${fmt(hoursTotal)} 小時`)}
+        </div>
+        <div style="
+          padding:10px 12px;
+          border-radius:8px;
+          border:1px solid #e2e8f0;
+          background:#ffffff;
+        ">
+          <div style="color:#64748b; font-size:12px; font-weight:600;">最近完成課程</div>
+          <div style="margin-top:3px; font-weight:800; color:#0f172a; font-size:13.5px;">
+            ${latestCourse}
+          </div>
         </div>
       </div>
     </div>
   `;
-  drawRoleChart(roleMap);
-}
 
-// 繪製圓餅圖並動態產生右側清晰圖例（Legend）
-function drawRoleChart(data){
-  const canvas = document.getElementById('roleChart');
-  const legendContainer = document.getElementById('roleChartLegend');
-  if (!canvas) return;
-  
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  const values = Object.values(data);
-  const labels = Object.keys(data);
-  const total = values.reduce((a,b)=>a+b, 0);
-
-  const colorMap = {
-    '主審':'#2563eb', '一壘審':'#16a34a', '二壘審':'#f59e0b',
-    '三壘審':'#dc2626', '紀錄員':'#9333ea', '影像紀錄員':'#0ea5e9', '實習紀錄員':'#6b7280'
-  };
-
-  if (!total){
-    ctx.font = "13px sans-serif";
-    ctx.fillStyle = "#64748b";
-    ctx.fillText('目前尚無執勤紀錄', 40, 95);
-    if (legendContainer) legendContainer.innerHTML = '<span style="color:#64748b;">尚無執勤資料</span>';
-    return;
-  }
-
-  let start = 0;
-  const centerX = 90;
-  const centerY = 90;
-  const radius = 70;
-
-  values.forEach((v,i)=>{
-    const slice = (v/total) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(centerX, centerY);
-    ctx.arc(centerX, centerY, radius, start, start+slice);
-    ctx.closePath();
-    ctx.fillStyle = colorMap[labels[i]] || '#999';
-    ctx.fill();
-    start += slice;
-  });
-
-  // 中間挖空呈現甜甜圈圖外觀
-  ctx.beginPath();
-  ctx.arc(centerX, centerY, 38, 0, Math.PI * 2);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-
-  ctx.fillStyle = "#0f172a";
-  ctx.font = "bold 14px sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(total + '場', centerX, centerY);
-
-  // 產生右側圖例 HTML
-  if (legendContainer) {
-    legendContainer.innerHTML = labels.map((label, i) => {
-      const count = values[i];
-      const pct = Math.round((count / total) * 100);
-      const color = colorMap[label] || '#999';
-      return `
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-          <div style="display: flex; align-items: center; gap: 6px;">
-            <span style="width: 12px; height: 12px; background: ${color}; border-radius: 3px; display: inline-block; flex-shrink: 0;"></span>
-            <span style="font-weight: 700; color: #1e293b;">${label}</span>
-          </div>
-          <span style="color: #64748b; font-weight: 600;">${count} 場 (${pct}%)</span>
-        </div>
-      `;
-    }).join('');
+  if (typeof drawRoleChart === 'function') {
+    drawRoleChart(roleMap);
   }
 }
 
-function renderLevel(lv){
+function cardMini(label, value, subText = '') {
+  return `
+    <div class="card-mini" style="
+      background:#ffffff;
+      border:1px solid #e2e8f0;
+      border-radius:8px;
+      padding:10px 12px;
+      text-align:center;
+    ">
+      <div class="mini-title" style="font-size:12px; color:#64748b; font-weight:700;">${label}</div>
+      <div class="mini-value" style="font-size:17px; font-weight:900; color:#0f172a; margin-top:3px;">${value}</div>
+      ${subText ? `<div style="margin-top:4px; font-size:12px; font-weight:700; color:#2563eb;">${subText}</div>` : ''}
+    </div>
+  `;
+}
+
+function renderLevel(lv) {
   const map = {
-    S:{c:'#9333ea',t:'S'}, A:{c:'#2563eb',t:'A'},
-    B:{c:'#16a34a',t:'B'}, C:{c:'#d97706',t:'C'}, N:{c:'#6b7280',t:'N'}
+    S: { c: '#9333ea', t: 'S' },
+    A: { c: '#2563eb', t: 'A' },
+    B: { c: '#16a34a', t: 'B' },
+    C: { c: '#d97706', t: 'C' },
+    N: { c: '#6b7280', t: 'N' }
   };
   const m = map[lv] || map.N;
   return `<span style="color:${m.c};font-weight:700">${m.t}</span>`;
 }
 
-function closeUserModal(){
+function closeUserModal() {
   const modal = document.getElementById('userModal');
   if (modal) modal.style.display = 'none';
 }
 
-function mapRole(role){
+function mapRole(role) {
   const m = {
-    PU:'主審', U1:'一壘審', U2:'二壘審', U3:'三壘審',
-    REC_MAIN:'紀錄員', REC_VIDEO:'影像紀錄員', REC_TRAINEE:'實習紀錄員'
+    PU: '主審',
+    U1: '一壘審',
+    U2: '二壘審',
+    U3: '三壘審',
+    REC_MAIN: '紀錄員',
+    REC_VIDEO: '影像紀錄員',
+    REC_TRAINEE: '實習紀錄員'
   };
   return m[role] || role;
 }
 
-function cardMini(label, value){
-  return `
-    <div class="card-mini">
-      <div class="mini-title">${label}</div>
-      <div class="mini-value">${value}</div>
-    </div>
-  `;
+function drawRoleChart(data) {
+  const canvas = document.getElementById('roleChart');
+  const legend = document.getElementById('roleChartLegend');
+  if (!canvas) return;
+
+  const ctx = canvas.getContext('2d');
+  const labels = Object.keys(data || {});
+  const values = Object.values(data || {});
+  const total = values.reduce((a, b) => a + b, 0);
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (!total) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '14px sans-serif';
+    ctx.fillText('目前尚無執勤紀錄', 30, 95);
+
+    if (legend) {
+      legend.innerHTML = '<div>尚無執勤資料</div>';
+    }
+    return;
+  }
+
+  const colors = ['#2563eb', '#16a34a', '#ea580c', '#9333ea', '#dc2626', '#0891b2'];
+
+  let start = 0;
+  values.forEach((v, i) => {
+    const slice = (v / total) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(90, 90);
+    ctx.arc(90, 90, 70, start, start + slice);
+    ctx.closePath();
+    ctx.fillStyle = colors[i % colors.length];
+    ctx.fill();
+    start += slice;
+  });
+
+  ctx.beginPath();
+  ctx.arc(90, 90, 38, 0, Math.PI * 2);
+  ctx.fillStyle = '#fff';
+  ctx.fill();
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(total + '場', 90, 95);
+
+  if (legend) {
+    legend.innerHTML = labels.map((label, i) => `
+      <div style="display:flex; justify-content:space-between; gap:10px;">
+        <span>${label}</span>
+        <span>${values[i]}</span>
+      </div>
+    `).join('');
+  }
 }
 
-function fmt(n){
+function fmt(n) {
   const num = Number(n ?? 0);
   return Number.isInteger(num) ? num : num.toFixed(2);
 }
@@ -1006,42 +1619,40 @@ function hideOverlay(id) {
   if (el) el.style.display = 'none';
 }
 
-function isMySlot(slot, session){
+function isMySlot(slot, session) {
   if (!slot || !session) return false;
-  if (typeof slot === 'object'){
-    if (slot.user_id) return String(slot.user_id) === String(session.user_id);
+  if (typeof slot === 'object') {
+    if (slot.user_id) return String(slot.user_id).trim() === String(session.user_id || '').trim();
     if (slot.name) return slot.name === session.name;
   }
-  if (typeof slot === 'string'){
+  if (typeof slot === 'string') {
     return slot === session.name;
   }
   return false;
 }
 
-function safeName(slot){
+function safeName(slot) {
   if (!slot) return '';
   if (typeof slot === 'string') return slot;
   return slot.name || '';
 }
 
-function getJudgeRoles(g){
+function getJudgeRoles(g) {
   const count = Number(g.umpire_count) || Number(g.need_count) || 0;
   if (count === 0) return [];
   if (count === 1) return ['PU'];
-  if (count === 2) return ['PU','U1'];
-  if (count === 3) return ['PU','U1','U3'];
-  return ['PU','U1','U2','U3'];
+  if (count === 2) return ['PU', 'U1'];
+  if (count === 3) return ['PU', 'U1', 'U3'];
+  return ['PU', 'U1', 'U2', 'U3'];
 }
 
-function roleMap(r){
-  return { PU:'主審', U1:'一壘', U2:'二壘', U3:'三壘' }[r] || r;
+function roleMap(r) {
+  return { PU: '主審', U1: '一壘', U2: '二壘', U3: '三壘' }[r] || r;
 }
-
 
 /*********************************************************
- * ✅ 系統公告模組 (CMS 前台顯示 + 管理員權限保護)
+ * ✅ 系統公告模組
  *********************************************************/
-
 function checkAdminPermission() {
   if (!session || !session.role) return false;
   const roles = session.role.split(',').map(r => r.trim());
@@ -1053,15 +1664,10 @@ function loadHomeAnnouncements() {
   const adminBtn = document.getElementById('open-cms-btn');
 
   if (adminBtn) {
-    if (checkAdminPermission()) {
-      adminBtn.style.display = 'inline-block';
-    } else {
-      adminBtn.style.display = 'none';
-    }
+    adminBtn.style.display = checkAdminPermission() ? 'inline-block' : 'none';
   }
 
   if (!container) return;
-
   container.innerHTML = `<div style="color: #64748b; font-size: 13px; padding: 8px;">⏳ 公告資料載入中...</div>`;
 
   try {
@@ -1070,7 +1676,6 @@ function loadHomeAnnouncements() {
         container.innerHTML = `<div style="color: #dc2626; font-size: 13px; padding: 8px;">⚠️ 錯誤：後端回傳空白 (null)</div>`;
         return;
       }
-
       if (res.result !== 'ok') {
         container.innerHTML = `<div style="color: #dc2626; font-size: 13px; padding: 8px;">⚠️ 後端回傳錯誤：${res.message || '未知錯誤'}</div>`;
         return;
@@ -1083,28 +1688,27 @@ function loadHomeAnnouncements() {
       }
 
       container.innerHTML = list.map(item => {
-          const pinBadge = Number(item.priority) === 99
-            ? `<span style="background:#fee2e2; color:#dc2626; font-size:11px; font-weight:800; padding:2px 7px; border-radius:4px;">置頂</span>`
-            : '';
-          const titleText = item.title ? item.title : '';
-    
-          const headerRow = (pinBadge || titleText) ? `
-            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 5px;">
-              ${pinBadge}
-              ${titleText ? `<span style="font-weight: 900; color: #1e3a8a; font-size: 13.5px;">📢 ${titleText}</span>` : ''}
+        const pinBadge = Number(item.priority) === 99
+          ? `<span style="background:#fee2e2; color:#dc2626; font-size:11px; font-weight:800; padding:2px 7px; border-radius:4px;">置頂</span>`
+          : '';
+        const titleText = item.title ? item.title : '';
+
+        const headerRow = (pinBadge || titleText) ? `
+          <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 5px;">
+            ${pinBadge}
+            ${titleText ? `<span style="font-weight: 900; color: #1e3a8a; font-size: 13.5px;">📢 ${titleText}</span>` : ''}
+          </div>
+        ` : '';
+
+        return `
+          <div class="notice-item">
+            ${headerRow}
+            <div style="color: #334155; font-size: 13px; line-height: 1.6; word-break: break-word;">
+              ${item.content_html}
             </div>
-          ` : '';
-    
-          return `
-            <div class="notice-item">
-              ${headerRow}
-              <div style="color: #334155; font-size: 13px; line-height: 1.6; word-break: break-word;">
-                ${item.content_html}
-              </div>
-            </div>
-          `;
-        }).join('');
-      
+          </div>
+        `;
+      }).join('');
     });
   } catch (err) {
     container.innerHTML = `<div style="color: #dc2626; font-size: 13px; padding: 8px;">⚠️ 程式例外：${err.message}</div>`;
@@ -1254,9 +1858,6 @@ function removeAnnouncementItem(id) {
   });
 }
 
-/*********************************************************
- * 🎨 CMS 公告內文格式化工具列輔助函式
- *********************************************************/
 function formatText(tag) {
   const textarea = document.getElementById('cms-content');
   if (!textarea) return;
@@ -1283,7 +1884,7 @@ function formatText(tag) {
 
   textarea.value = text.substring(0, start) + replacement + text.substring(end);
   textarea.focus();
-  
+
   const newCursorPos = start + replacement.length;
   textarea.setSelectionRange(newCursorPos, newCursorPos);
 }
