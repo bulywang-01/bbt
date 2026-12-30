@@ -297,6 +297,15 @@
       }, 2500);
     }
 
+    function escapeHtml(raw) {
+      return String(raw || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function getLocalTodayStr() {
       const now = new Date();
       const y = now.getFullYear();
@@ -451,7 +460,7 @@
         if (currentStatusFilter === 'closed' && !expired) return false;
 
         const matchType = currentFilter === 'all' || String(c.course_type).trim() === String(currentFilter).trim();
-        const text = [c.course_name, c.instructor, c.location, c.certificate_type].join(' ').toLowerCase();
+        const text = [c.course_name, c.instructor, c.location, c.certificate_type, c.remark].join(' ').toLowerCase();
         const matchKw = !keyword || text.includes(keyword);
         return matchType && matchKw;
       });
@@ -540,6 +549,17 @@
       const baseStatusText = expired ? '已截止報名' : '報名中';
       const statusWithDeadline = shortDeadline ? `${baseStatusText}（${shortDeadline}截止）` : baseStatusText;
 
+      const rawRemark = String(c.remark || '').trim();
+      const remarkHtml = rawRemark ? `
+        <details class="group rounded-xl border border-amber-200/80 bg-amber-50/60 overflow-hidden">
+          <summary class="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none list-none text-xs font-extrabold text-amber-800 hover:bg-amber-100/60 transition">
+            <span class="truncate">📝 課程備註 / 注意事項</span>
+            <span class="text-[10px] text-amber-600 transition-transform group-open:rotate-180 shrink-0">▼</span>
+          </summary>
+          <div class="px-3 pb-2.5 pt-1 text-xs text-slate-700 leading-relaxed whitespace-pre-line break-words border-t border-amber-200/50">${escapeHtml(rawRemark)}</div>
+        </details>
+      ` : '';
+
       const existingReg = myRegistrations.find(r => String(r.course_id) === String(c.course_id) && r.status !== 'cancelled');
 
       let actionButtonHtml = '';
@@ -571,9 +591,9 @@
             </div>
 
             <div>
-              <h3 class="text-xl font-black text-slate-900 leading-snug">${c.course_name || '未命名課程'}</h3>
+              <h3 class="text-xl font-black text-slate-900 leading-snug">${escapeHtml(c.course_name || '未命名課程')}</h3>
               <p class="text-xs font-bold text-slate-500 mt-1 flex items-center gap-1.5">
-                <span>👨‍🏫 講師：${c.instructor || '依聯盟公告'}</span>
+                <span>👨‍🏫 講師：${escapeHtml(c.instructor || '依聯盟公告')}</span>
               </p>
             </div>
 
@@ -586,12 +606,12 @@
               <div class="flex items-center gap-2">
                 <span>⏰</span>
                 <span class="font-bold">上課時間：</span>
-                <span>${timeRange}</span>
+                <span>${escapeHtml(timeRange)}</span>
               </div>
               <div class="flex items-center gap-2">
                 <span>📍</span>
                 <span class="font-bold">地點：</span>
-                <span>${c.location || '實體 / 線上同步'}</span>
+                <span>${escapeHtml(c.location || '實體 / 線上同步')}</span>
               </div>
               <div class="flex items-center gap-2">
                 <span>💰</span>
@@ -609,6 +629,7 @@
                 <span class="${expired ? 'text-rose-600 font-black' : 'text-emerald-600 font-bold'}">${statusWithDeadline}</span>
               </div>
             </div>
+            ${remarkHtml}
           </div>
 
           <div class="pt-1">
@@ -622,11 +643,14 @@
       const c = allCourses.find(x => String(x.course_id) === String(courseId));
       if (!c) return;
 
+      const rawRemark = String(c.remark || '').trim();
+
       document.getElementById('signupCourseId').value = c.course_id;
       document.getElementById('modalCourseName').textContent = c.course_name;
       document.getElementById('modalCourseMeta').innerHTML = `
-        <div>📅 日期：${c.date ? c.date.split('T')[0] : '未定'} (${c.time || '依公告'})</div>
-        <div>📍 地點：${c.location || '-'} ｜ 💰 費用：${Number(c.fee) === 0 ? '免費' : 'NT$ ' + c.fee}</div>
+        <div>📅 日期：${safeFormatDate(c.date) || '未定'} (${escapeHtml(c.time || '依公告')})</div>
+        <div>📍 地點：${escapeHtml(c.location || '-')} ｜ 💰 費用：${Number(c.fee) === 0 ? '免費' : 'NT$ ' + c.fee}</div>
+        ${rawRemark ? `<div class="mt-2 pt-2 border-t border-slate-200 text-amber-800 bg-amber-50/80 px-2.5 py-2 rounded-lg whitespace-pre-line break-words"><span class="font-extrabold">📝 備註：</span>${escapeHtml(rawRemark)}</div>` : ''}
       `;
 
       const paySection = document.getElementById('fieldPaymentSection');
@@ -642,7 +666,7 @@
 
       const mealSection = document.getElementById('fieldMealSection');
       const isLongTraining = (Number(c.training_hours) || 0) >= 4;
-      const hasMealRemark = (c.remark && (c.remark.includes('餐') || c.remark.includes('便當') || c.remark.includes('飲食')));
+      const hasMealRemark = (rawRemark && (rawRemark.includes('餐') || rawRemark.includes('便當') || rawRemark.includes('飲食')));
       if (isLongTraining || hasMealRemark || Number(c.fee) > 0) {
         mealSection.classList.remove('hidden');
       } else {
@@ -928,19 +952,19 @@
       } else {
         actionCellHtml = `
           <div class="flex items-center justify-end gap-1.5 flex-wrap">
-            <button onclick="openPaymentUpdateModal('${item.log_id || item.enrollment_id}', '${item.course_name}')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 font-extrabold rounded text-[11px] transition cursor-pointer">繳費資訊更新</button>
-            <button onclick="cancelEnrollment('${item.log_id || item.enrollment_id}', '${item.course_name}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 font-extrabold rounded text-[11px] transition cursor-pointer">取消報名</button>
+            <button onclick="openPaymentUpdateModal('${escapeHtml(item.log_id || item.enrollment_id)}', '${escapeHtml(item.course_name)}')" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-600 font-extrabold rounded text-[11px] transition cursor-pointer">繳費資訊更新</button>
+            <button onclick="cancelEnrollment('${escapeHtml(item.log_id || item.enrollment_id)}', '${escapeHtml(item.course_name)}')" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-600 font-extrabold rounded text-[11px] transition cursor-pointer">取消報名</button>
           </div>
         `;
       }
 
       const displayDate = safeFormatDate(item.date) || '未定';
-      const payAccDisplay = rawAtm === '99999' ? ' (現場繳費)' : (hasAtm ? ` (後五碼: ${rawAtm})` : '');
+      const payAccDisplay = rawAtm === '99999' ? ' (現場繳費)' : (hasAtm ? ` (後五碼: ${escapeHtml(rawAtm)})` : '');
 
       return `
         <tr class="hover:bg-slate-50/80 transition">
           <td class="p-3">
-            <div class="font-extrabold text-slate-900">${item.course_name || '課程場次'}</div>
+            <div class="font-extrabold text-slate-900">${escapeHtml(item.course_name || '課程場次')}</div>
             <div class="text-[11px] text-slate-400 font-mono">${displayDate}</div>
           </td>
           <td class="p-3 whitespace-nowrap">
